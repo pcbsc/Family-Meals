@@ -112,6 +112,7 @@ export function viewMenu({ params }) {
     h("div.menu-tools",
       h("button.btn.soft.fridge-btn", { onclick: () => go("#/fridge") }, "🧊 What can we make with what we have?"),
       h("button.btn.soft.keep-btn", { onclick: () => go("#/keep") }, "📚 How long does food last?"),
+      h("button.btn.soft.book-btn", { onclick: () => go("#/cookbook") }, "📖 Our cookbook (print or PDF)"),
     ),
     filters,
     kindsBox,

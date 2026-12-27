@@ -1326,3 +1326,42 @@ button.prize-bar { border: 0; width: 100%; text-align: left; font: inherit; colo
 .leftover-note a { color: var(--primary-dark); font-weight: 900; }
 section.card.leftover-note { background: var(--green-soft); box-shadow: none; }
 .freezer-due { box-shadow: 0 0 0 2px var(--yellow) inset, var(--shadow); }
+
+/* ---------- Our cookbook ---------- */
+
+.book-btn { width: 100%; }
+.book { display: flex; flex-direction: column; gap: 18px; }
+.book-cover { text-align: center; padding: 18px 8px 6px; }
+.book-cover h1 { font-size: 1.9rem; margin: 6px 0; }
+.book-toc { background: var(--card, #fff); border-radius: 18px; padding: 14px 16px; }
+.book-toc h2 { margin: 0 0 6px; }
+.book-toc h3 { margin: 12px 0 4px; font-size: 1.05rem; }
+.book-toc ul { list-style: none; margin: 0; padding: 0; columns: 2 200px; column-gap: 18px; }
+.book-toc li { break-inside: avoid; padding: 2px 0; }
+.book-toc button.link { background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 32px; }
+.book-section-title { margin: 10px 0 0; padding-bottom: 4px; border-bottom: 3px solid var(--accent, #ff8a5b); }
+.book-recipe { background: var(--card, #fff); border-radius: 18px; padding: 14px 16px; }
+.book-recipe h3 { margin: 0 0 4px; font-size: 1.25rem; }
+.book-ko { font-weight: 600; opacity: 0.7; }
+.book-new { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: #ff8a5b; color: #fff; font-size: 0.7rem; font-weight: 800; vertical-align: 0.2em; }
+.book-fav { margin-left: 6px; }
+.book-desc { margin: 2px 0 6px; }
+.book-meta { margin: 0 0 8px; font-size: 0.9rem; opacity: 0.75; }
+.book-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; }
+.book-cols h4 { margin: 4px 0; }
+.book-cols ul, .book-cols ol { margin: 0; padding-left: 1.2em; }
+.book-cols li { margin: 2px 0; }
+.book-sub { list-style: none; margin-left: -1.2em !important; font-weight: 700; }
+.book-notes { margin: 10px 0 0; padding: 8px 10px; border-radius: 12px; background: #fff7e0; }
+@media (max-width: 560px) { .book-cols { grid-template-columns: 1fr; } }
+@media print {
+  .cookbook .top, .cookbook > p, .cookbook .chips, .confetti { display: none !important; }
+  .book-recipe, .book-toc { border: 0; padding: 0; break-inside: avoid; }
+  .book-cover { break-after: page; padding-top: 2in; }
+  .book-toc { break-after: page; }
+  .book-section-title { break-before: page; break-after: avoid; }
+  .book-recipe { padding: 10px 0; border-bottom: 1px solid #ccc; border-radius: 0; }
+  .book-toc button.link { min-height: 0; padding: 0; }
+  .book-new { border: 1px solid #000; color: #000; background: #fff; }
+  .book-notes { background: #fff; border: 1px solid #ccc; }
+}

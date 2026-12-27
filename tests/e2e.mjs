@@ -1208,6 +1208,30 @@ await check("the storage guide: find a food, the safety rules, and the kids' qui
   await page.locator(".did-you-know").waitFor();
 });
 
+await check("the cookbook has every dish by meal, with contents, and prints", async () => {
+  await page.goto(BASE + "#/menu");
+  await page.getByText("📖 Our cookbook").click();
+  await page.locator(".book-cover h1", { hasText: "Our Family Cookbook" }).waitFor();
+  const dishes = await page.evaluate(() => new Promise((resolve) => {
+    const req = indexedDB.open("family-menu");
+    req.onsuccess = () => {
+      const all = req.result.transaction("dishes").objectStore("dishes").getAll();
+      all.onsuccess = () => resolve(all.result.length);
+    };
+  }));
+  assert.equal(await page.locator(".book-recipe").count(), dishes, "every dish is in the book");
+  assert.ok(await page.locator(".book-toc li").count() === dishes);
+  assert.ok((await page.locator(".book-section-title").allTextContents()).some((t) => t.includes("Dinner")));
+  await page.locator(".cookbook .chip", { hasText: "Breakfast" }).click();
+  const breakfasts = await page.locator(".book-recipe").count();
+  assert.ok(breakfasts > 0 && breakfasts < dishes);
+  assert.deepEqual(await page.locator(".book-section-title").allTextContents(), ["🌅 Breakfast"]);
+  await page.emulateMedia({ media: "print" });
+  assert.equal(await page.locator(".cookbook .btn.primary").isVisible(), false, "buttons don't print");
+  assert.equal(await page.locator(".book-recipe").first().isVisible(), true);
+  await page.emulateMedia({ media: "screen" });
+});
+
 await check("done shopping: ticked things go into what we have, and are set aside next time", async () => {
   await page.evaluate(async () => (await import("./js/store.js")).saveSettings({ have: [] }));
   await page.goto(BASE + `#/shop?w=${nextWeek.start}`);

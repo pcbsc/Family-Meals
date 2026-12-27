@@ -25,6 +25,7 @@ const APP_FILES = [
   "./js/storage.js",
   "./js/storage-data.js",
   "./js/views/keep.js",
+  "./js/views/cookbook.js",
   "./js/seed-fusion.js",
   "./js/seed-more.js",
   "./js/seed-family.js",
