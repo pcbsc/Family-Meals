@@ -156,6 +156,11 @@ function getPath(fields, path) {
   return node;
 }
 let fbTime = 0;
+// Our home: one document per dish, plan slot, setting… Older rules (the default
+// here) only allow the list, so sharing the whole home is turned down.
+const homeDocs = new Map();
+let homeRules = false;
+let svTime = Date.UTC(2026, 0, 1);
 async function setupFirebase(ctx) {
   const json = (route, status, body) => route.fulfill({ status, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(body) });
   await ctx.route("https://identitytoolkit.googleapis.com/**", (route) => (route.request().method() === "OPTIONS"
@@ -170,6 +175,29 @@ async function setupFirebase(ctx) {
     const url = new URL(req.url());
     const name = decodeURIComponent(url.pathname.replace(/^\/v1\//, ""));
     fbCalls.push({ method: req.method(), name, auth: req.headers().authorization, mask: url.searchParams.getAll("updateMask.fieldPaths") });
+    const DOCS = "projects/test-family-menu/databases/(default)/documents";
+    if (req.method() === "POST" && name === `${DOCS}:commit`) {
+      const body = JSON.parse(req.postData());
+      if (!homeRules || !body.writes.every((w) => /^projects\/test-family-menu\/databases\/\(default\)\/documents\/families\/[A-Za-z0-9]{24,}\/home\/[^/]+$/.test(w.update.name))) {
+        return json(route, 403, { error: { message: "Missing or insufficient permissions." } });
+      }
+      for (const w of body.writes) {
+        assert.deepEqual(w.updateTransforms, [{ fieldPath: "sv", setToServerValue: "REQUEST_TIME" }]);
+        homeDocs.set(w.update.name, { name: w.update.name, fields: { ...w.update.fields, sv: { timestampValue: new Date(++svTime).toISOString() } } });
+      }
+      return json(route, 200, { writeResults: body.writes.map(() => ({})) });
+    }
+    const query = name.match(/^(projects\/test-family-menu\/databases\/\(default\)\/documents\/families\/[A-Za-z0-9]{24,}):runQuery$/);
+    if (req.method() === "POST" && query) {
+      if (!homeRules) return json(route, 403, { error: { message: "Missing or insufficient permissions." } });
+      const q = JSON.parse(req.postData()).structuredQuery;
+      const since = q.where.fieldFilter.value.timestampValue;
+      const found = [...homeDocs.values()]
+        .filter((d) => d.name.startsWith(`${query[1]}/home/`) && d.fields.sv.timestampValue > since)
+        .sort((a, b) => (a.fields.sv.timestampValue < b.fields.sv.timestampValue ? -1 : 1))
+        .slice(0, q.limit);
+      return json(route, 200, found.length ? found.map((document) => ({ document, readTime: "x" })) : [{ readTime: "x" }]);
+    }
     if (!/^projects\/test-family-menu\/databases\/\(default\)\/documents\/families\/[A-Za-z0-9]{24,}$/.test(name)) return json(route, 403, { error: { message: "denied" } });
     if (req.method() === "GET") {
       const doc = firestore.get(name);
@@ -1267,7 +1295,9 @@ await check("the shopping list is shared live with a second phone", async () => 
   if (await page.getByText("Grown-ups only").count()) await enterPin("1234");
   await page.getByLabel("Web API key").fill("AIzaSyD-abcdefghijklmnopqrstuvwxyz012");
   await page.getByLabel("Project ID").fill("test-family-menu");
-  await page.getByText("📱 Start sharing").click();
+  await page.getByText("🏠 Share our home").click();
+  // These Firebase rules are the older ones: the list is shared, and Settings says how to share the rest.
+  await page.getByText("only the shopping list is shared").waitFor();
   const link = await page.getByLabel("Join link").inputValue();
   assert.match(link, /#\/join\?k=AIza.*&p=test-family-menu&f=[A-Za-z0-9]{32}$/);
   assert.ok(fbCalls.some((c) => c.method === "PATCH" && c.auth === "Bearer id-token"), "signed in and made the list");
@@ -1314,7 +1344,101 @@ await check("the shopping list is shared live with a second phone", async () => 
   if (await page.getByText("Grown-ups only").count()) await enterPin("1234");
   await page.getByText("Stop sharing").click();
   await sheet().getByRole("button", { name: "Stop sharing", exact: true }).click();
-  await page.getByText("📱 Start sharing").waitFor();
+  await page.getByText("🏠 Share our home").waitFor();
+});
+
+await check("our whole home is shared with a second phone, both ways", async () => {
+  homeRules = true;
+  const peek = (p) => p.evaluate(async () => {
+    const { state } = await import("./js/store.js");
+    return {
+      dishes: [...state.dishes.keys()].sort(),
+      names: Object.fromEntries([...state.dishes.values()].map((d) => [d.id, d.name])),
+      members: (state.settings.members || []).map((m) => m.name),
+      servings: state.settings.servings,
+      apiKey: state.settings.apiKey,
+      plan: [...state.plan.keys()].sort(),
+    };
+  });
+  const sync = (p) => p.evaluate(async () => (await import("./js/home.js")).syncNow());
+  await page.evaluate(async () => (await import("./js/store.js")).saveSettings({ apiKey: "sk-ant-test-key" }));
+  // A starter this family deleted before sharing stays deleted on the other phone too.
+  const deletedBefore = (await peek(page)).dishes.find((id) => id.startsWith("seed-k"));
+  await page.evaluate(async (id) => (await import("./js/store.js")).deleteDish(id), deletedBefore);
+  await page.goto(BASE + "#/settings");
+  if (await page.getByText("Grown-ups only").count()) await enterPin("1234");
+  await page.getByLabel("Web API key").fill("AIzaSyD-abcdefghijklmnopqrstuvwxyz012");
+  await page.getByLabel("Project ID").fill("test-family-menu");
+  await page.getByText("🏠 Share our home").click();
+  await page.getByText("Our home is shared.").waitFor({ timeout: 30000 });
+  const link = await page.getByLabel("Join link").inputValue();
+  assert.match(link, /&h=1$/);
+  const first = await peek(page);
+  assert.ok(first.apiKey, "this phone has a Claude key");
+  assert.ok([...homeDocs.keys()].some((k) => k.endsWith(`/home/dishes~${first.dishes[0]}`)), "the menu went up");
+  assert.ok(![...homeDocs.keys()].some((k) => /settings~(apiKey|pin|share)$/.test(k)), "the Claude key, PIN and sharing setup stay on the phone");
+  assert.ok(![...homeDocs.values()].some((d) => JSON.stringify(d).includes(first.apiKey)));
+
+  const ctx3 = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
+  await setupFirebase(ctx3);
+  const phone = await ctx3.newPage();
+  phone.on("pageerror", (e) => errors.push(`home phone: ${e.message}`));
+  // This phone was already set up, with the starter menu and a recipe of its own.
+  await phone.goto(BASE);
+  await phone.getByText("Let's set up").click();
+  await phone.getByText("Next ▶").click();
+  await phone.getByText("Yes, add them").click();
+  await phone.locator(".meal-cards").waitFor();
+  const own = await phone.evaluate(async () => {
+    const store = await import("./js/store.js");
+    return (await store.saveDish({ ...store.blankDish(), name: "Mom's Kimchi Stew", ingredients: ["2 cups kimchi"], steps: ["Simmer for 20 minutes."] })).id;
+  });
+  await phone.goto(link.replace(/^.*#/, BASE + "#"));
+  await phone.getByText("Join our home?").waitFor();
+  await phone.getByText("✅ Join").click();
+  await phone.waitForFunction(() => location.hash === "#/today", null, { timeout: 30000 });
+  const second = await peek(phone);
+  assert.deepEqual(second.dishes.filter((id) => id !== own), first.dishes, "the home's menu, plus this phone's own recipe");
+  assert.ok(second.dishes.includes(own));
+  assert.equal(second.dishes.includes(deletedBefore), false, "a starter the home deleted doesn't come back");
+  await sync(page);
+  assert.ok((await peek(page)).dishes.includes(own), "the other phone's own recipe joined the home");
+  assert.deepEqual(second.members, first.members);
+  assert.deepEqual(second.plan, first.plan);
+  assert.equal(second.apiKey, "", "the Claude key didn't come across");
+
+  // A renamed dish on the first phone shows up on the second…
+  const renamed = first.dishes.find((id) => id.startsWith("seed-"));
+  await page.evaluate(async (id) => (await import("./js/store.js")).updateDish(id, { name: "Dad's Special" }), renamed);
+  await sync(page);
+  await sync(phone);
+  assert.equal((await peek(phone)).names[renamed], "Dad's Special");
+  await phone.goto(BASE + "#/menu");
+  await phone.locator(".tile", { hasText: "Dad's Special" }).waitFor();
+  // …and a dish deleted and a family setting changed on the second phone show up on the first.
+  const gone = first.dishes.find((id) => id !== renamed && id.startsWith("seed-"));
+  await phone.evaluate(async (id) => {
+    const store = await import("./js/store.js");
+    await store.deleteDish(id);
+    await store.saveSettings({ servings: 7 });
+  }, gone);
+  await sync(phone);
+  await sync(page);
+  const after = await peek(page);
+  assert.equal(after.dishes.includes(gone), false);
+  assert.equal(after.servings, 7);
+  // Settings on the second phone says it's in step and can invite too.
+  await phone.goto(BASE + "#/settings");
+  await phone.locator(".home-status", { hasText: "In step" }).waitFor();
+  assert.doesNotMatch(await phone.locator("#view").innerText(), /\bnull\b|undefined/);
+  await ctx3.close();
+
+  await page.goto(BASE + "#/settings");
+  if (await page.getByText("Grown-ups only").count()) await enterPin("1234");
+  await page.getByText("Stop sharing").click();
+  await sheet().getByRole("button", { name: "Stop sharing", exact: true }).click();
+  await page.getByText("🏠 Share our home").waitFor();
+  homeRules = false;
 });
 
 await check("a broken join link is refused", async () => {

@@ -74,7 +74,9 @@ function sinceText(at) {
 
 export function viewShop({ params, setCleanup }) {
   const cfg = shareConfig();
-  const member = cfg?.role === "member";
+  // A phone that joined only the list shows the planning phone's list. In a
+  // shared home both phones have the plan, so each keeps the list up to date.
+  const member = cfg?.role === "member" && !cfg.home;
   const thisWeek = dateKey(weekStart(new Date(), state.settings.weekStartsOn));
   const start = member ? fromKey(thisWeek) : params.get("w") ? fromKey(params.get("w")) : fromKey(thisWeek);
   const weekKey = dateKey(start);

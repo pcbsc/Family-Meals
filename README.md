@@ -59,8 +59,11 @@ plus a weekly meal plan and a shopping list that makes itself. Simple enough for
   unless you say it's still there; onions don't count as green onions, nor chicken as chicken
   broth. Things you type in are sorted into their aisle. Leftover lunches and freezer meals
   aren't shopped for twice.
-- **📱 Shared shopping list** (optional): both grown-ups' phones tick the same list, live.
-  See [Shared shopping list](#shared-shopping-list) below.
+- **🏠 Our home on two phones** (optional): both grown-ups' phones share the same menu,
+  photos, week plan, wishes and shopping list, and changes go across in seconds. See
+  [Our home on two phones](#our-home-on-two-phones) below.
+- **📖 Our cookbook** (Menu → Our cookbook): every dish on our menu as a book, by meal, with a
+  contents page and each recipe cooked our way. Print it or save it as a PDF to keep or send.
 - **🏅 Brave Bites**: a sticker chart for trying foods. Kids learn to like a food by tasting it
   again and again (in studies, about a dozen tiny tastes, each with a sticker). So a grown-up
   picks one or two **Brave Foods** per kid, and every try earns an animal sticker, up to 12 per
@@ -183,7 +186,7 @@ sent to Claude.
 **What Claude sees:** the link, caption or photo you import. When finding a video: the
 dish's name, description and ingredients. When planning a week: your
 dish names and ratings, the food notes in Settings, and the family's first names (so the
-plan can say who asked for what). Nothing else leaves the device.
+plan can say who asked for what). Nothing else is sent to Claude.
 
 ## Sharing recipes from Instagram or TikTok
 
@@ -220,11 +223,14 @@ Only a YouTube preview picture loads before you tap ▶ (TikTok and Instagram sh
 short TikTok share link (vm.tiktok.com/…) opens in TikTok instead of playing in the app.
 For a starter recipe, the video is the creator's version, so their amounts may differ a little.
 
-## Shared shopping list
+## Our home on two phones
 
-Both phones can tick the same shopping list, a few seconds apart. Because the app has no
-server of its own, the list lives in your own free Firebase project (Google's free "Spark"
-plan is plenty). Set it up once, on a computer, in about 10 minutes:
+Both grown-ups' phones can share the whole home: the same menu (with your photos and ratings),
+the week's plan, the kids' wishes, "what we have", Brave Bites and the shopping list, ticks and
+all. A change on one phone shows up on the other within about 20 seconds (straight away when
+the other phone opens the app). Because the app has no server of its own, it all lives in your
+own free Firebase project (Google's free "Spark" plan is plenty). Set it up once, on a
+computer, in about 10 minutes:
 
 1. Go to [console.firebase.google.com](https://console.firebase.google.com), sign in with a
    Google account and **Create a project** (any name, like "our-family-menu"). Google Analytics
@@ -240,6 +246,9 @@ plan is plenty). Set it up once, on a computer, in about 10 minutes:
      match /databases/{database}/documents {
        match /families/{family} {
          allow get, create, update: if request.auth != null && family.size() >= 24;
+         match /home/{item} {
+           allow read, write: if request.auth != null && family.size() >= 24;
+         }
        }
      }
    }
@@ -248,15 +257,22 @@ plan is plenty). Set it up once, on a computer, in about 10 minutes:
 5. **Project settings** (⚙️ next to Project Overview) → **General** → **Your apps** → the
    **</>** (Web) button. Give it a nickname and **Register app**. Copy the `apiKey` and the
    `projectId` it shows.
-6. On the planning phone: **⚙️ Settings → 📱 Shared shopping list**, paste both and tap
-   **Start sharing**. Then **📤 Send the join link** to the other phone and open it there.
+6. On the phone that has your menu: **⚙️ Settings → 🏠 Our home on two phones**, paste both and
+   tap **🏠 Share our home**. The first time, everything on that phone goes up (a minute or so).
+7. Tap **📤 Send the join link** and open the link on the other phone (text it, or AirDrop /
+   Nearby Share it). Tap **✅ Join**. A brand-new phone gets the family and the whole menu and
+   is ready to use; recipes already added on that phone join the home too.
 
-The planning phone keeps the list up to date from the week's plan; the other phone sees the
-same list, ticks things off and adds extras. **🏠 Done shopping** on either phone puts what was
-bought into the planning phone's "what we have". The Firebase key is meant to be public (it
-only identifies the project); what keeps the list private is the long, random family code in
-the join link, so only send it to family. Only the shopping list is shared: recipes, photos and
-the plan stay on each device. **Stop sharing** in Settings turns it off.
+Either phone can plan, cook, rate, tick and invite. If both phones change the same thing at
+the same moment, the later change wins. **What stays on each phone:** the Claude key (add it on
+each phone that will use Claude), the grown-up PIN, and backup reminders. The Firebase key is
+meant to be public (it only identifies the project); what keeps your home private is the long,
+random family code in the join link, so only send it to family. **Stop sharing** in Settings
+turns it off on that phone; everything already on it stays.
+
+**Set up sharing before this update?** Your shopping list keeps working. To share the whole home,
+paste the new rules above (step 4), then tap **🏠 Share our whole home** in Settings and send
+the new join link.
 
 ## Grown-up PIN
 

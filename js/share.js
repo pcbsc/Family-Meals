@@ -29,9 +29,10 @@ export function newFamilyId() {
   return [...bytes].map((b) => chars[b % chars.length]).join("");
 }
 
-/** The link that puts another phone on this list. */
+/** The link that puts another phone on this list (and, with home, in our home). */
 export function joinLink(cfg, base = `${location.origin}${location.pathname}`) {
   const q = new URLSearchParams({ k: cfg.apiKey, p: cfg.projectId, f: cfg.familyId });
+  if (cfg.home) q.set("h", "1");
   return `${base}#/join?${q}`;
 }
 
@@ -40,7 +41,8 @@ export function parseJoin(params) {
   const apiKey = params.get("k") || "";
   const projectId = params.get("p") || "";
   const familyId = params.get("f") || "";
-  return API_KEY.test(apiKey) && PROJECT.test(projectId) && FAMILY.test(familyId) ? { apiKey, projectId, familyId } : null;
+  if (!(API_KEY.test(apiKey) && PROJECT.test(projectId) && FAMILY.test(familyId))) return null;
+  return params.get("h") === "1" ? { apiKey, projectId, familyId, home: true } : { apiKey, projectId, familyId };
 }
 
 /** A Firestore-safe field name for a shopping item ("green onion" → "k1x9…"). */
@@ -189,6 +191,54 @@ export async function writeList(cfg, fields, paths, { create = false } = {}) {
 /** Makes the family's list and checks the setup works. */
 export async function startList(cfg, week) {
   return writeList(cfg, { week, items: [], ticks: {}, extras: {}, doneAt: 0, bought: [] }, ["week", "items", "ticks", "extras", "doneAt", "bought"], { create: true });
+}
+
+// ---------- Our home: one small document per dish, plan slot, photo, setting ----------
+
+const DB_PATH = (cfg) => `projects/${cfg.projectId}/databases/(default)/documents`;
+
+/** The full name of one of our home's documents. */
+export function homeDocName(cfg, key) {
+  return `${DB_PATH(cfg)}/families/${cfg.familyId}/home/${key}`;
+}
+
+async function homeFetch(cfg, path, body) {
+  const send = async () => fetch(`${FS_HOST}/v1/${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await idToken(cfg)}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  let res = await send();
+  if (res.status === 401) {
+    token = null;
+    res = await send();
+  }
+  return json(res);
+}
+
+/** Saves several documents at once; each gets the server's time in "sv". */
+export async function homeCommit(cfg, docs) {
+  return homeFetch(cfg, `${DB_PATH(cfg)}:commit`, {
+    writes: docs.map(({ key, fields }) => ({
+      update: { name: homeDocName(cfg, key), fields: toFields(fields) },
+      updateTransforms: [{ fieldPath: "sv", setToServerValue: "REQUEST_TIME" }],
+    })),
+  });
+}
+
+/** Our home's documents saved after `since` (a server time), oldest first: [{ key, sv, ...fields }]. */
+export async function homeChanges(cfg, since, limit = 300) {
+  const rows = await homeFetch(cfg, `${DB_PATH(cfg)}/families/${cfg.familyId}:runQuery`, {
+    structuredQuery: {
+      from: [{ collectionId: "home" }],
+      where: { fieldFilter: { field: { fieldPath: "sv" }, op: "GREATER_THAN", value: { timestampValue: since || "1970-01-01T00:00:00Z" } } },
+      orderBy: [{ field: { fieldPath: "sv" }, direction: "ASCENDING" }],
+      limit,
+    },
+  });
+  return (Array.isArray(rows) ? rows : [])
+    .filter((r) => r?.document?.name && r.document.fields?.sv?.timestampValue)
+    .map((r) => ({ ...fromFields(r.document.fields), key: r.document.name.split("/").pop(), sv: r.document.fields.sv.timestampValue }));
 }
 
 export function forgetToken() {

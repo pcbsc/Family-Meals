@@ -21,6 +21,7 @@ const APP_FILES = [
   "./js/ai.js",
   "./js/video.js",
   "./js/share.js",
+  "./js/home.js",
   "./js/native.js",
   "./js/storage.js",
   "./js/storage-data.js",

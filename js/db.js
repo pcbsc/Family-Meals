@@ -1,6 +1,7 @@
 // Everything the app knows lives in IndexedDB on this device: dishes, photos,
 // the plan, wishes, shopping-list ticks and settings. Nothing is sent anywhere
-// except the Claude requests the family starts themselves.
+// except the Claude requests the family starts themselves, and, when the family
+// shares their home, changes to their own Firebase project (see home.js).
 
 const DB_NAME = "family-menu";
 const VERSION = 1;
@@ -52,19 +53,27 @@ export async function get(store, id) {
   return result(db.transaction(store).objectStore(store).get(id));
 }
 
-export async function put(store, value) {
+// Told about every save and delete (except quiet ones), so a shared home can pass them on.
+let changeHook = null;
+export function onChange(fn) {
+  changeHook = fn;
+}
+
+export async function put(store, value, { quiet = false } = {}) {
   const db = await open();
   const tx = db.transaction(store, "readwrite");
   tx.objectStore(store).put(value);
   await done(tx);
+  if (!quiet) changeHook?.(store, value, null);
   return value;
 }
 
-export async function remove(store, id) {
+export async function remove(store, id, { quiet = false } = {}) {
   const db = await open();
   const tx = db.transaction(store, "readwrite");
   tx.objectStore(store).delete(id);
   await done(tx);
+  if (!quiet) changeHook?.(store, null, id);
 }
 
 export async function clear(store) {
@@ -90,7 +99,7 @@ export async function askToKeepData() {
   }
 }
 
-function blobToDataUrl(blob) {
+export function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result);
@@ -99,7 +108,7 @@ function blobToDataUrl(blob) {
   });
 }
 
-async function dataUrlToBlob(url) {
+export async function dataUrlToBlob(url) {
   if (typeof url !== "string" || !url.startsWith("data:image/")) throw new Error("not a photo");
   return (await fetch(url)).blob();
 }
@@ -120,7 +129,8 @@ export async function exportAll() {
       }
     } else if (store === "settings") {
       // The Claude key stays on this device; a backup file gets passed around.
-      out.settings = rows.map((r) => (r.key === "main" ? { ...r, value: { ...r.value, apiKey: "" } } : r));
+      // So does this phone's own record of what it has shared with the home.
+      out.settings = rows.filter((r) => r.key !== "home-sync").map((r) => (r.key === "main" ? { ...r, value: { ...r.value, apiKey: "" } } : r));
     } else {
       out[store] = rows;
     }

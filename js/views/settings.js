@@ -7,6 +7,7 @@ import { SPICE_LEVELS } from "../recipe.js";
 import { state, saveSettings, addStarterDishes, loadAll, go, refresh, db, cookPrefs } from "../store.js";
 import { grownUp, backHeader, stepper, chip } from "../components.js";
 import { shareConfig, validSetup, newFamilyId, joinLink, parseJoin, startList, readList, forgetToken } from "../share.js";
+import { startHome, joinHome, syncNow, homeStatus, onHomeStatus } from "../home.js";
 
 /** Healthy swaps, spice level and units: the same switches as on every recipe. */
 function cookWayCard() {
@@ -35,43 +36,101 @@ function cookWayCard() {
   );
 }
 
-/** Share the shopping list with a second phone, through the family's own free Firebase project. */
+const RULES_HELP = "Firebase said no. Check that Anonymous sign-in is on and the newest rules are pasted in (see the README).";
+
+function homeLine(st) {
+  if (st.problem === "denied") return "🚫 Firebase said no. Paste in the newest rules (see the README).";
+  if (st.problem === "offline") return "📡 Offline. Changes will go across when this phone is back online.";
+  if (!st.lastSync) return "⏳ Getting in step…";
+  const mins = Math.round((Date.now() - st.lastSync) / 60000);
+  return `✅ In step ${mins < 1 ? "just now" : `${mins} min ago`}${st.waiting ? ` · ${st.waiting} change${st.waiting === 1 ? "" : "s"} waiting` : ""}.`;
+}
+
+/**
+ * Our home: both grown-ups' phones share the menu, photos, plan, wishes, the
+ * shopping list and the family's settings, through the family's own free
+ * Firebase project. (Older setups share only the shopping list.)
+ */
 function shareCard() {
   const box = h("div.stack");
-  const draw = () => {
+  let stopListening = () => {};
+  const shareHome = async (status) => {
+    status.textContent = "🏠 Sharing our home… (this can take a minute the first time)";
+    try {
+      forgetToken();
+      const sent = await startHome();
+      confetti(["🏠", "🍲", "🎉"]);
+      toast(`Our home is shared: ${sent} things went across.`, { emoji: "🏠", ms: 5000 });
+      return true;
+    } catch (err) {
+      status.textContent = `❌ ${err.status === 403 || err.status === 400 ? RULES_HELP : "Couldn't reach Firebase. Check the internet and try again."}`;
+      return false;
+    }
+  };
+  const sendLink = async (link, home) => {
+    try {
+      if (navigator.share) {
+        await navigator.share(home
+          ? { title: "Join our home", text: "Open this to share our Family Menu: the menu, plan and shopping list.", url: link }
+          : { title: "Join our shopping list", text: "Open this to share our Family Menu shopping list:", url: link });
+      } else {
+        await navigator.clipboard.writeText(link);
+        toast("Link copied! Send it to the other phone.", { emoji: "📋" });
+      }
+    } catch (err) {
+      if (err?.name !== "AbortError") toast("Copy the link from the box above.", { emoji: "📋" });
+    }
+  };
+  const draw = (note = "") => {
+    stopListening();
     clearChildren(box);
     const cfg = shareConfig();
     if (cfg) {
       const link = joinLink(cfg);
+      const canInvite = cfg.home || cfg.role !== "member";
+      const status = h("p.muted.small", { role: "status" }, note);
+      const line = h("p.home-status");
+      if (cfg.home) {
+        const show = () => (line.textContent = homeLine(homeStatus()));
+        show();
+        stopListening = onHomeStatus(show);
+      }
       box.append(...[
-        h("p", cfg.role === "member"
-          ? "✅ This phone uses the family's shared shopping list."
-          : "✅ The shopping list is shared. Open this link on the other phone to join:"),
-        cfg.role === "member" ? null : h("input.text", { value: link, readonly: true, "aria-label": "Join link", onfocus: (e) => e.target.select() }),
+        h("p", cfg.home
+          ? "🏠 Our home is shared. The menu, photos, plan, wishes, shopping list and family settings are the same on both phones (changes go across within about 20 seconds)."
+          : cfg.role === "member"
+            ? "✅ This phone uses the family's shared shopping list."
+            : "✅ The shopping list is shared. Open this link on the other phone to join:"),
+        cfg.home ? line : null,
+        canInvite ? h("input.text", { value: link, readonly: true, "aria-label": "Join link", onfocus: (e) => e.target.select() }) : null,
         h("div.row.wrap",
-          cfg.role === "member" ? null : h("button.btn.primary", {
-            onclick: async () => {
-              try {
-                if (navigator.share) await navigator.share({ title: "Join our shopping list", text: "Open this to share our Family Menu shopping list:", url: link });
-                else {
-                  await navigator.clipboard.writeText(link);
-                  toast("Link copied! Send it to the other phone.", { emoji: "📋" });
-                }
-              } catch (err) {
-                if (err?.name !== "AbortError") toast("Copy the link from the box above.", { emoji: "📋" });
-              }
-            },
-          }, "📤 Send the join link"),
+          canInvite ? h("button.btn.primary", { onclick: () => sendLink(link, cfg.home) }, "📤 Send the join link") : null,
+          cfg.home ? h("button.btn.soft", { onclick: async () => { await syncNow(); draw(); } }, "🔄 Check now") : null,
           h("button.btn.ghost", {
             onclick: async () => {
-              if (!(await confirmSheet("Stop sharing the shopping list on this phone?", { yes: "Stop sharing" }))) return;
+              const q = cfg.home ? "Stop sharing our home on this phone? Everything stays on this phone, but changes won't go across anymore." : "Stop sharing the shopping list on this phone?";
+              if (!(await confirmSheet(q, { yes: "Stop sharing" }))) return;
               forgetToken();
               await saveSettings({ share: null });
               draw();
             },
           }, "Stop sharing"),
         ),
-        h("p.muted.small", "Anyone with the link can see and tick the list, so only send it to family."),
+        !cfg.home && cfg.role !== "member" ? h("div.stack.home-upgrade",
+          h("p", "🏠 Want the whole home on both phones? The menu, photos, plan and wishes too, not just the list."),
+          h("button.btn.primary", {
+            onclick: once(async () => {
+              await saveSettings({ share: { ...cfg, home: true } });
+              if (await shareHome(status)) draw();
+              else {
+                await saveSettings({ share: { ...shareConfig(), home: false } });
+                draw(status.textContent);
+              }
+            }),
+          }, "🏠 Share our whole home"),
+        ) : null,
+        status,
+        h("p.muted.small", "Anyone with the link can see and change what's shared, so only send it to family. The Claude key and the grown-up PIN stay on each phone."),
       ].filter(Boolean));
       return;
     }
@@ -79,8 +138,8 @@ function shareCard() {
     let projectId = "";
     const status = h("p.muted.small", { role: "status" });
     box.append(
-      h("p", "Both grown-ups' phones can tick the same list in the store. It needs a free Firebase project (10 minutes, once). The ",
-        h("a", { href: "https://github.com/pcbsc/Family-Meals#shared-shopping-list", target: "_blank", rel: "noopener" }, "README"), " has the steps."),
+      h("p", "Share our home with the other grown-up's phone: the same menu, photos, week plan, kids' wishes and shopping list, on both phones. It needs a free Firebase project (10 minutes, once). The ",
+        h("a", { href: "https://github.com/pcbsc/Family-Meals#our-home-on-two-phones", target: "_blank", rel: "noopener" }, "README"), " has the steps."),
       h("label.field", h("span.field-label", "Web API key"),
         h("input.text", { autocomplete: "off", placeholder: "AIza…", oninput: (e) => (apiKey = e.target.value.trim()) })),
       h("label.field", h("span.field-label", "Project ID"),
@@ -93,25 +152,28 @@ function shareCard() {
             return;
           }
           status.textContent = "Setting up…";
-          const cfg = { apiKey, projectId, familyId: newFamilyId(), role: "owner" };
+          const cfg = { apiKey, projectId, familyId: newFamilyId(), role: "owner", home: true };
           await saveSettings({ share: cfg });
           try {
             forgetToken();
             await startList(cfg, dateKey(new Date()));
-            confetti(["📱", "🛒", "🎉"]);
-            draw();
           } catch (err) {
             await saveSettings({ share: null });
-            status.textContent = `❌ ${err.status === 403 || err.status === 400
-              ? "Firebase said no. Check that Anonymous sign-in is on and the rules are pasted in (see the README)."
-              : err.message}`;
+            status.textContent = `❌ ${err.status === 403 || err.status === 400 ? RULES_HELP : err.message}`;
+            return;
+          }
+          // The list works even with older rules; the whole home needs the newest ones.
+          if (await shareHome(status)) draw();
+          else {
+            await saveSettings({ share: { ...shareConfig(), home: false } });
+            draw(`${status.textContent} For now, only the shopping list is shared.`);
           }
         },
-      }, "📱 Start sharing"),
+      }, "🏠 Share our home"),
     );
   };
   draw();
-  return h("section.card", h("h2", "📱 Shared shopping list"), box);
+  return h("section.card", h("h2", "🏠 Our home on two phones"), box);
 }
 
 // ---------- Joining another phone's list ----------
@@ -125,19 +187,32 @@ export function viewJoin({ params }) {
   } else {
     const status = h("p.muted", { role: "status" });
     body.append(
-      h("div.huge-emoji.center", "📱"),
-      h("h1.center", "Join the family shopping list?"),
-      h("p.big-text.center", "This phone will see the same list and ticks as the planning phone."),
+      h("div.huge-emoji.center", cfg.home ? "🏠" : "📱"),
+      h("h1.center", cfg.home ? "Join our home?" : "Join the family shopping list?"),
+      h("p.big-text.center", cfg.home
+        ? "This phone will have the same menu, photos, week plan, wishes and shopping list as the other phone. Recipes you added on this phone join in too."
+        : "This phone will see the same list and ticks as the planning phone."),
       status,
       h("button.btn.primary.big.wide", {
         onclick: once(async () => {
-          status.textContent = "Joining…";
+          status.textContent = cfg.home ? "🏠 Joining… (this can take a minute the first time)" : "Joining…";
           await saveSettings({ share: { ...cfg, role: "member" } });
           forgetToken();
           try {
             const list = await readList(cfg);
             if (!list) throw Object.assign(new Error("gone"), { status: 404 });
             await saveSettings({ share: { ...state.settings.share, last: list } });
+            if (cfg.home) {
+              const { got } = await joinHome();
+              // The family and menu came across, so this phone is ready to use.
+              if (!state.settings.onboarded && (state.settings.members || []).length) {
+                await saveSettings({ onboarded: true, onboardedAt: Date.now(), starterBatch: LATEST_STARTER_BATCH });
+              }
+              confetti(["🏠", "🎉"]);
+              toast(`Welcome home! ${got} things came across.`, { emoji: "🏠", ms: 5000 });
+              go(state.settings.onboarded ? "#/today" : "#/welcome", { replace: true });
+              return;
+            }
             confetti(["🛒", "🎉"]);
             if (state.settings.onboarded) go("#/shop", { replace: true });
             else {
@@ -147,9 +222,9 @@ export function viewJoin({ params }) {
             }
           } catch (err) {
             await saveSettings({ share: null });
-            status.textContent = err.status === 404 ? "❌ That list isn't there anymore. Ask for a new link."
-              : err.status === 403 ? "❌ Firebase said no. Check the rules (see the README)."
-                : "❌ Couldn't reach the list. Check the internet and try again.";
+            status.textContent = err.status === 404 ? "❌ That isn't there anymore. Ask for a new link."
+              : err.status === 403 || err.status === 400 ? "❌ Firebase said no. Check the rules (see the README)."
+                : "❌ Couldn't reach it. Check the internet and try again.";
             refresh();
           }
         }),
@@ -350,7 +425,7 @@ export async function viewSettings() {
 
   return h("div.screen.settings",
     backHeader("⚙️ Settings", { back: "#/today" }),
-    h("p.muted", "For grown-ups. Everything is saved on this device only (except the shopping list, if you share it)."),
+    h("p.muted", "For grown-ups. Everything is saved on this device only, unless you share our home with the other phone."),
 
     h("section.card", h("h2", "👨‍👩‍👧 Our family"), h("p.muted", "Everyone gets a face for rating dishes and making wishes."), familyEditor()),
 
