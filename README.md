@@ -337,10 +337,14 @@ npm run android:sync   # www/ plus `cap sync`; then `cd android && ./gradlew ass
 ```
 
 Claude calls go from the browser straight to the API with the family's key
-(`dangerouslyAllowBrowser`), because there is no server. They use `claude-opus-5-5`
-with the `web_fetch` / `web_search` server tools and a client tool that returns the
-structured result. They also handle `pause_turn`, retry when the result is incomplete,
-and opt into server-side fallbacks (`fallbacks: "default"`) in case a request is
+(`dangerouslyAllowBrowser`), because there is no server. They use `claude-opus-5-6`
+(falling back to `claude-opus-5-5` for an account that can't use it; 5.6 needs the Claude
+account's standard 30-day data retention) with adaptive thinking, the `web_fetch` /
+`web_search` server tools (`_20260318`) and a strict client tool that returns the
+structured result. They stream Claude's short progress notes to the waiting screen
+(`thinking.display: "updates"`), cache the instructions and tools across steps, handle
+`pause_turn` and `schema_enforcement_failed`, retry when the result is incomplete, and
+opt into server-side fallbacks (`fallbacks: "default"`) in case a request is
 declined. If you add a file the app needs offline, list it in `APP_FILES` in `sw.js`
 and bump `VERSION`.
 

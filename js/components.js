@@ -421,7 +421,15 @@ export function progressSheet(title) {
   const timer = setInterval(() => {
     seconds.textContent = `${Math.round((Date.now() - started) / 1000)} seconds`;
   }, 1000);
-  const update = (kind) => {
+  const update = (kind, note) => {
+    if (kind === "note") {
+      // Claude's own short note on what it's doing ("Found the recipe card…").
+      if (!note) return;
+      last = kind;
+      line.textContent = `💬 ${note}`;
+      log.append(h("li.note", `💬 ${note}`));
+      return;
+    }
     if (kind === last) return;
     last = kind;
     const [emoji, text] = STATUS[kind] || STATUS.think;

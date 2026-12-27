@@ -37,12 +37,17 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 function sse(content, stopReason) {
   const events = [{
     type: "message_start",
-    message: { id: "msg_test", type: "message", role: "assistant", model: "claude-opus-5-5", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } },
+    message: { id: "msg_test", type: "message", role: "assistant", model: "claude-opus-5-6", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } },
   }];
   content.forEach((block, index) => {
     if (block.type === "tool_use" || block.type === "server_tool_use") {
       events.push({ type: "content_block_start", index, content_block: { ...block, input: {} } });
       events.push({ type: "content_block_delta", index, delta: { type: "input_json_delta", partial_json: JSON.stringify(block.input) } });
+    } else if (block.type === "thinking") {
+      // A progress note (display: "updates"): its text streams, then its signature.
+      events.push({ type: "content_block_start", index, content_block: { type: "thinking", thinking: "", signature: "" } });
+      if (block.thinking) events.push({ type: "content_block_delta", index, delta: { type: "thinking_delta", thinking: block.thinking } });
+      events.push({ type: "content_block_delta", index, delta: { type: "signature_delta", signature: "sig" } });
     } else if (block.type.endsWith("_tool_result")) {
       events.push({ type: "content_block_start", index, content_block: block });
     } else {
@@ -441,18 +446,29 @@ await check("an Instagram link imports through Claude's web tools (with a pause)
   calls.length = 0;
   reply = (body, n) =>
     n === 1
-      ? sse([{ type: "server_tool_use", id: "srvtoolu_1", name: "web_fetch", input: { url: "https://www.instagram.com/reel/abc/" } }], "pause_turn")
+      ? sse([
+        { type: "thinking", thinking: "" },
+        { type: "thinking", thinking: "Reading the reel's caption for the recipe." },
+        { type: "server_tool_use", id: "srvtoolu_1", name: "web_fetch", input: { url: "https://www.instagram.com/reel/abc/" } },
+      ], "pause_turn")
       : sse([{ type: "tool_use", id: "toolu_1", name: "save_recipe", input: { found: true, problem: "", confidence: "adapted", recipe: recipe({ videoUrl: "https://www.youtube.com/watch?v=MadeUpVid01" }) } }], "tool_use");
   await page.goto(BASE + "#/add");
   await page.getByLabel("Link or recipe").fill("https://www.instagram.com/reel/abc/");
   await page.getByText("Get the recipe").click();
+  await page.getByText("💬 Reading the reel's caption for the recipe.").first().waitFor();
   await page.locator(".screen.edit").waitFor();
   assert.equal(await page.locator(".form input.text").first().inputValue(), "Tteokguk");
   assert.equal(calls.length, 2);
   const first = calls[0];
-  assert.equal(first.body.model, "claude-opus-5-5");
+  assert.equal(first.body.model, "claude-opus-5-6");
   assert.equal(first.body.fallbacks, "default");
+  assert.deepEqual(first.body.thinking, { type: "adaptive", display: "updates" });
+  assert.deepEqual(first.body.cache_control, { type: "ephemeral" });
+  assert.equal(first.body.output_config.effort, "medium");
+  assert.ok(first.body.tools.find((t) => t.name === "save_recipe").strict, "the recipe card tool is strict");
+  assert.deepEqual(first.body.tools.filter((t) => t.type).map((t) => t.type), ["web_fetch_20260318", "web_search_20260318"]);
   assert.match(first.headers["anthropic-beta"], /server-side-fallback-2026-07-01/);
+  assert.match(first.headers["anthropic-beta"], /thinking-display-updates-2026-08-18/);
   assert.equal(first.headers["anthropic-dangerous-direct-browser-access"], "true");
   assert.deepEqual(first.body.tools.map((t) => t.name), ["web_fetch", "web_search", "save_recipe"]);
   assert.equal(first.body.tool_choice.type, "auto");
@@ -478,6 +494,37 @@ await check("if the API turns down the newer options, it asks again without them
   assert.equal(calls.length, 2);
   assert.equal(calls[1].body.fallbacks, undefined);
   assert.ok(calls[1].body.tools.every((t) => !("eager_input_streaming" in t)));
+  await page.locator(".tabbar a[data-tab=menu]").click();
+});
+
+await check("an answer that doesn't fit the card is thrown away and asked again", async () => {
+  calls.length = 0;
+  reply = (body, n) =>
+    n === 1
+      ? sse([{ type: "tool_use", id: "toolu_s", name: "save_recipe", input: { found: true } }], "schema_enforcement_failed")
+      : sse([{ type: "tool_use", id: "toolu_s2", name: "save_recipe", input: { found: true, problem: "", confidence: "exact", recipe: recipe({ name: "Japchae" }) } }], "tool_use");
+  await page.goto(BASE + "#/add");
+  await page.getByLabel("Link or recipe").fill("https://seonkyounglongest.com/japchae/");
+  await page.getByText("Get the recipe").click();
+  await page.locator(".screen.edit").waitFor();
+  assert.equal(await page.locator(".form input.text").first().inputValue(), "Japchae");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].body.messages.length, 1, "the broken answer isn't sent back");
+  await page.locator(".tabbar a[data-tab=menu]").click();
+});
+
+await check("an account that can't use the newest model gets the one before it", async () => {
+  calls.length = 0;
+  reply = (body) =>
+    body.model === "claude-opus-5-6"
+      ? { status: 404, error: { type: "error", error: { type: "not_found_error", message: "model: claude-opus-5-6" } } }
+      : sse([{ type: "tool_use", id: "toolu_m", name: "save_recipe", input: { found: true, problem: "", confidence: "exact", recipe: recipe({ name: "Kimbap" }) } }], "tool_use");
+  await page.goto(BASE + "#/add");
+  await page.getByLabel("Link or recipe").fill("https://seonkyounglongest.com/kimbap/");
+  await page.getByText("Get the recipe").click();
+  await page.locator(".screen.edit").waitFor();
+  assert.equal(await page.locator(".form input.text").first().inputValue(), "Kimbap");
+  assert.deepEqual(calls.map((c) => c.body.model), ["claude-opus-5-6", "claude-opus-5-5"]);
   await page.locator(".tabbar a[data-tab=menu]").click();
 });
 

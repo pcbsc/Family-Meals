@@ -6,10 +6,16 @@ import { MEALS, CATEGORIES, CUISINES } from "./seed.js";
 import { cleanLink } from "./recipe.js";
 import { videoInfo, videoSeenIn } from "./video.js";
 
-const MODEL = "claude-opus-5-5";
+// The newest Opus. It needs the Claude account's standard 30-day data retention;
+// if an account can't use it, the app quietly uses the one before it.
+const MODEL = "claude-opus-5-6";
+const OLDER_MODEL = "claude-opus-5-5";
 // If Claude's safety filters ever decline a request, the API retries it on the
 // model Anthropic recommends for that case instead of failing.
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+// Short notes on what Claude is doing between steps ("Found the recipe, reading
+// the ingredients"), shown on the waiting screen. Its reasoning stays hidden.
+const UPDATES_BETA = "thinking-display-updates-2026-08-18";
 
 const MEAL_KEYS = MEALS.map((m) => m.key);
 const CATEGORY_KEYS = CATEGORIES.map((c) => c.key);
@@ -69,6 +75,7 @@ const RECIPE_SCHEMA = {
 const SAVE_RECIPE_TOOL = {
   name: "save_recipe",
   description: "Save the finished recipe card to the family's menu. Call this exactly once, at the end.",
+  strict: true,
   eager_input_streaming: true,
   input_schema: {
     type: "object",
@@ -90,6 +97,7 @@ const SAVE_RECIPE_TOOL = {
 const SAVE_PLAN_TOOL = {
   name: "save_week_plan",
   description: "Save the finished meal plan. Call this exactly once, at the end.",
+  strict: true,
   eager_input_streaming: true,
   input_schema: {
     type: "object",
@@ -129,8 +137,8 @@ const SAVE_PLAN_TOOL = {
 };
 
 const WEB_TOOLS = [
-  { type: "web_fetch_20260209", name: "web_fetch", max_uses: 5 },
-  { type: "web_search_20260209", name: "web_search", max_uses: 4 },
+  { type: "web_fetch_20260318", name: "web_fetch", max_uses: 5 },
+  { type: "web_search_20260318", name: "web_search", max_uses: 4 },
 ];
 
 function friendly(err) {
@@ -178,16 +186,21 @@ export function toolEvidence(content) {
 async function runUntilTool({ apiKey, system, content, tools, toolName, effort, maxTokens, validate, onProgress, signal, evidence = [] }) {
   const api = client(apiKey);
   const messages = [{ role: "user", content }];
-  // The refusal fallback and streamed tool input are newer API options. If the
-  // API ever turns one down, ask again once without them rather than failing.
+  // The refusal fallback, progress notes and streamed tool input are newer API
+  // options. If the API ever turns one down, ask again without them rather than failing.
   let extras = true;
+  let model = MODEL;
   const send = async () => {
     const stream = api.beta.messages.stream(
       {
-        model: MODEL,
+        model,
         max_tokens: maxTokens,
-        ...(extras ? { betas: [FALLBACK_BETA], fallbacks: "default" } : {}),
+        ...(extras ? { betas: [FALLBACK_BETA, UPDATES_BETA], fallbacks: "default" } : {}),
+        thinking: extras ? { type: "adaptive", display: "updates" } : { type: "adaptive" },
         output_config: { effort },
+        // Each step of a long import or plan re-sends the same instructions and
+        // tools; caching them makes the later steps much cheaper.
+        cache_control: { type: "ephemeral" },
         system,
         tools: extras ? tools : tools.map(({ eager_input_streaming, ...t }) => t),
         tool_choice: { type: "auto" },
@@ -195,33 +208,56 @@ async function runUntilTool({ apiKey, system, content, tools, toolName, effort, 
       },
       { signal },
     );
+    const notes = new Map();
     for await (const event of stream) {
-      if (event.type !== "content_block_start") continue;
-      const block = event.content_block;
-      if (block.type === "server_tool_use") onProgress?.(block.name === "web_search" ? "search" : "fetch");
-      else if (block.type === "tool_use") onProgress?.("write");
-      else if (block.type === "thinking") onProgress?.("think");
+      if (event.type === "content_block_start") {
+        const block = event.content_block;
+        if (block.type === "server_tool_use") onProgress?.(block.name === "web_search" ? "search" : "fetch");
+        else if (block.type === "tool_use") onProgress?.("write");
+        else if (block.type === "thinking") {
+          notes.set(event.index, "");
+          onProgress?.("think");
+        }
+      } else if (event.type === "content_block_delta" && event.delta?.type === "thinking_delta" && notes.has(event.index)) {
+        notes.set(event.index, notes.get(event.index) + (event.delta.thinking || ""));
+      } else if (event.type === "content_block_stop" && notes.has(event.index)) {
+        const note = progressNote(notes.get(event.index));
+        if (note) onProgress?.("note", note);
+        notes.delete(event.index);
+      }
     }
     return stream.finalMessage();
   };
-  try {
-    for (let turn = 0; turn < 8; turn++) {
-      let message;
+  const ask = async () => {
+    for (let attempt = 0; ; attempt++) {
       try {
-        message = await send();
+        return await send();
       } catch (err) {
-        if (!(extras && err instanceof Anthropic.BadRequestError && /fallback|eager_input_streaming|beta/i.test(err.message))) throw err;
-        extras = false;
-        message = await send();
+        if (attempt >= 2 || signal?.aborted) throw err;
+        const bad = err instanceof Anthropic.BadRequestError;
+        if (extras && bad && /fallback|eager_input_streaming|beta|display|updates/i.test(err.message)) extras = false;
+        else if (model === MODEL && (err instanceof Anthropic.NotFoundError || (bad && /retention|model/i.test(err.message)))) model = OLDER_MODEL;
+        else throw err;
       }
+    }
+  };
+  try {
+    let unmatched = 0;
+    for (let turn = 0; turn < 8; turn++) {
+      const message = await ask();
 
+      if (message.stop_reason === "schema_enforcement_failed") {
+        // Claude's answer didn't fit the recipe card's shape. Nothing in it can be
+        // trusted, so it's dropped and the same request is sent once more.
+        if (++unmatched > 1) throw new FriendlyError("Claude couldn't fill in the card this time. Try again.");
+        continue;
+      }
       evidence.push(...toolEvidence(message.content));
       if (message.stop_reason === "refusal") {
         throw new FriendlyError("Claude couldn't help with this one. Try a different link or photo.");
       }
       const call = message.content.find((b) => b.type === "tool_use" && b.name === toolName);
-      if (call) {
-        if (message.stop_reason === "max_tokens") throw new FriendlyError("That was too long for Claude to finish. Try again.");
+      if (call && message.stop_reason === "tool_use") {
         const problem = validate(call.input, evidence);
         if (!problem) return call.input;
         messages.push(
@@ -230,12 +266,22 @@ async function runUntilTool({ apiKey, system, content, tools, toolName, effort, 
         );
         continue;
       }
+      if (call && message.stop_reason !== "max_tokens" && message.stop_reason !== "model_context_window_exceeded") {
+        // A save call that came back without the turn stopping for it: never use it, ask again.
+        messages.push(
+          { role: "assistant", content: message.content },
+          { role: "user", content: [{ type: "tool_result", tool_use_id: call.id, is_error: true, content: `That call didn't finish. Call ${toolName} again.` }] },
+        );
+        continue;
+      }
       if (message.stop_reason === "pause_turn") {
         // The web tools hit their step limit; sending the turn back lets them carry on.
         messages.push({ role: "assistant", content: message.content });
         continue;
       }
-      if (message.stop_reason === "max_tokens") throw new FriendlyError("That was too long for Claude to finish. Try again.");
+      if (message.stop_reason === "max_tokens" || message.stop_reason === "model_context_window_exceeded") {
+        throw new FriendlyError("That was too long for Claude to finish. Try again.");
+      }
       messages.push(
         { role: "assistant", content: message.content },
         { role: "user", content: `Please call ${toolName} now with what you have.` },
@@ -245,6 +291,13 @@ async function runUntilTool({ apiKey, system, content, tools, toolName, effort, 
   } catch (err) {
     throw friendly(err);
   }
+}
+
+/** A progress note from Claude, tidied for the waiting screen (or "" to skip it). */
+export function progressNote(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  if (!t || /^This part of the response was interrupted/i.test(t)) return "";
+  return t.length > 160 ? `${t.slice(0, 157).replace(/\s+\S*$/, "")}…` : t;
 }
 
 function str(v, max = 2000) {
@@ -429,6 +482,8 @@ export async function planWeek({ apiKey, request, menuIds, onProgress, signal })
 const SAVE_VIDEO_TOOL = {
   name: "save_video",
   description: "Save the video you picked. Call this exactly once, at the end.",
+  strict: true,
+  eager_input_streaming: true,
   input_schema: {
     type: "object",
     properties: {
@@ -462,7 +517,7 @@ export async function findVideo({ apiKey, dish, onProgress, signal }) {
     system: VIDEO_SYSTEM,
     content: [{ type: "text", text: `${about}\n\nFind one good video of how to make this.` }],
     tools: [
-      { type: "web_search_20260209", name: "web_search", max_uses: 3, allowed_domains: ["youtube.com", "tiktok.com", "instagram.com"] },
+      { type: "web_search_20260318", name: "web_search", max_uses: 3, allowed_domains: ["youtube.com", "tiktok.com", "instagram.com"] },
       SAVE_VIDEO_TOOL,
     ],
     toolName: "save_video",
@@ -486,7 +541,11 @@ export async function findVideo({ apiKey, dish, onProgress, signal }) {
 /** Cheap check that a key works (lists the model; no tokens used). */
 export async function testKey(apiKey) {
   try {
-    await client(apiKey).models.retrieve(MODEL);
+    const api = client(apiKey);
+    await api.models.retrieve(MODEL).catch((err) => {
+      if (err instanceof Anthropic.NotFoundError) return api.models.retrieve(OLDER_MODEL);
+      throw err;
+    });
     return true;
   } catch (err) {
     throw friendly(err);
