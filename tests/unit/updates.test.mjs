@@ -40,3 +40,12 @@ test("a photo correction replaces a default without changing the stored recipe",
   assert.equal(recipePreview(dish).src, item.imageUrl);
   assert.deepEqual(dish, before);
 });
+
+test("only explicit publisher cards with verified online links may omit local directions", () => {
+  const item = { ...weekly.items[0], steps: [], publisherMethod: true };
+  const eligible = (over) => validWeekly({ ...weekly, items: [{ ...item, ...over }] });
+  assert.ok(eligible({}));
+  for (const invalid of [{ publisherMethod: false }, { publisherMethod: "yes" }, { url: "javascript:test" }, { imageUrl: undefined }, { ingredients: [] }, { steps: ["wrong"] }]) {
+    assert.equal(eligible(invalid), false);
+  }
+});

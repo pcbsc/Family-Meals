@@ -21,7 +21,9 @@ function recipe(r) {
     (r.imageUrl === undefined || webLink(r.imageUrl)) && text(r.review, 250) &&
     number(r.servings, 1, 16) && number(r.minutes, 1, 600) && number(r.prep, 0, r.minutes) &&
     number(r.spicy, 0, 2) && ["breakfast", "lunch", "dinner", "snack"].includes(r.meal) &&
-    lines(r.ingredients) && lines(r.steps);
+    lines(r.ingredients) && (r.publisherMethod === true
+      ? webLink(r.imageUrl) && Array.isArray(r.steps) && r.steps.length === 0
+      : r.publisherMethod === undefined && lines(r.steps));
 }
 
 const unique = (items, key) => new Set(items.map(key)).size === items.length;

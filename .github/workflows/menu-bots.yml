@@ -1,46 +1,56 @@
-name: Family Menu checks
+name: Family Menu publishing
 on:
   schedule:
-    # Run before each Pacific-time research task, including during daylight saving.
     - cron: '37 12 * * 1'
     - cron: '37 12 * * 2'
     - cron: '37 2 * * 6'
   workflow_dispatch:
+    inputs:
+      task:
+        description: Job to run
+        type: choice
+        options: [all, weekly, photos, trending]
+        default: all
   push:
-    branches: [menu-bot-tests]
+    branches: [main, menu-bot-tests]
+    paths:
+      - '.github/workflows/menu-bots.yml'
+      - 'tools/**'
+      - 'tests/test_publisher.py'
 permissions:
   contents: read
 concurrency:
-  group: family-menu-checks-${{ github.ref }}
+  group: family-menu-publish-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  recipes:
-    if: github.event_name != 'schedule' || github.event.schedule == '37 12 * * 1'
-    name: Weekly recipe search
+  publish:
+    if: github.repository == 'pcbsc/Family-Meals' && !github.event.repository.private && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/menu-bot-tests')
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 35
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 tools/scout.py weekly
-  photos:
-    if: github.event_name != 'schedule' || github.event.schedule == '37 12 * * 2'
-    name: Recipe photo audit
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 tools/check-photos.py --report
-  trends:
-    if: github.event_name != 'schedule' || github.event.schedule == '37 2 * * 6'
-    name: Trending recipe search
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 tools/scout.py trending
+      - name: Test review and validation rules
+        run: |
+          python3 -m unittest discover -s tests -p 'test_publisher.py' -vb
+          node --test tests/unit/updates.test.mjs
+      - name: Check publishers, reader feedback and photos
+        env:
+          TASK: ${{ inputs.task || 'all' }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          case "$SCHEDULE" in
+            '37 12 * * 1') TASK=weekly ;;
+            '37 12 * * 2') TASK=photos ;;
+            '37 2 * * 6') TASK=trending ;;
+            '') ;;
+            *) exit 1 ;;
+          esac
+          bash tools/edition.sh review "$TASK"
+      - name: Publish validated data and confirm branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/edition.sh publish

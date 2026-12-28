@@ -297,6 +297,7 @@ export function viewDish({ match }) {
   // The switches save onto the dish, so always read the newest copy.
   const current = () => state.dishes.get(found.id) || found;
   const dish = found;
+  const methodLink = !dish.steps.length && cleanLink(dish.sourceUrl);
   let servings = servingsMemory.get(dish.id) || dish.servings || state.settings.servings || 4;
   const checked = new Set();
   const list = h("ul.ingredients");
@@ -326,6 +327,7 @@ export function viewDish({ match }) {
     });
     stepList.append(dish.steps.length
       ? h("ol.steps", dish.steps.map((s, i) => h("li", h("span.step-body", shown.step(s), shown.stepNotes[i] ? h("span.step-note", shown.stepNotes[i]) : null))))
+      : methodLink ? h("p", "Cooking steps are online. ", h("a", { href: methodLink, target: "_blank", rel: "noopener noreferrer" }, "View full recipe ↗"))
       : h("p.muted", "No steps yet."));
     const tips = [...shown.tips.map(shown.step), dish.notes ? shown.step(dish.notes) : ""].filter(Boolean);
     if (tips.length) tipBox.append(h("section.card.notes", h("h2", "💡 Tips"), tips.map((t) => h("p", t))));
@@ -373,7 +375,8 @@ export function viewDish({ match }) {
       h("button.action", { onclick: () => planItSheet(dish) }, icon("calendar"), "Plan it"),
     ),
     familyFaces(dish),
-    h("button.btn.cook.big.wide.cook-kids", { onclick: () => go(`#/cook/${dish.id}?s=${servings}`) }, icon("chef-kids"), "Cook together"),
+    methodLink ? h("a.btn.cook.big.wide", { href: methodLink, target: "_blank", rel: "noopener noreferrer" },
+      "Open cooking steps ↗") : h("button.btn.cook.big.wide.cook-kids", { onclick: () => go(`#/cook/${dish.id}?s=${servings}`) }, icon("chef-kids"), "Cook together"),
     videoCard(dish),
     h("section.card",
       h("div.section-head",

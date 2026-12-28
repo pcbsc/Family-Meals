@@ -3,7 +3,7 @@
 import { h, clearChildren } from "../ui.js";
 import { MEALS } from "../seed.js";
 import { isFavorite } from "../planner.js";
-import { parseIngredient, toMetric, metricText } from "../recipe.js";
+import { cleanLink, parseIngredient, toMetric, metricText } from "../recipe.js";
 import { state, dishList, ourLines, go } from "../store.js";
 import { backHeader, chip } from "../components.js";
 
@@ -64,7 +64,7 @@ function recipePage(dish, metric) {
       ),
       h("div.book-steps",
         h("h4", "Steps"),
-        h("ol", (dish.steps || []).map((s) => h("li", text(s)))),
+        !dish.steps?.length && cleanLink(dish.sourceUrl) ? h("p", "Full recipe online at ", dish.sourceUrl) : h("ol", (dish.steps || []).map((s) => h("li", text(s)))),
       ),
     ),
     dish.notes ? h("p.book-notes", "💡 ", text(dish.notes)) : null,

@@ -1,4 +1,4 @@
-"""Read-only shortlist for Family Menu. Publishing requires recipe and photo review."""
+"""Collect recent publisher URLs for the Family Menu review queue."""
 import concurrent.futures
 import datetime
 import email.utils
@@ -58,15 +58,9 @@ def candidate(row, host, trending, used, today):
     return str(day), url
 
 
-def run(mode):
+def discover(mode, used, today):
     trending = mode == "trending"
     sources = TRENDING if trending else WEEKLY
-    today = datetime.datetime.now(datetime.timezone.utc).date()
-    used = {r["url"].rstrip("/") for name in ("weekly.json", "trending.json", "photos.json")
-            for r in json.loads(load(name))["items"]}
-    for line in load("js/recipe-photos.js").splitlines():
-        if line.startswith('  ["'):
-            used.add(json.loads(line.strip().rstrip(','))[2].rstrip("/"))
     found = []
     total = ok = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
@@ -79,14 +73,13 @@ def run(mode):
                     found.append(item)
                     used.add(item[1].rstrip("/"))
     print(f"{mode} checked {total} posts from {ok}/{len(sources)} publishers.")
-    print("Public leads for further review only. No automatic endorsements or app writes.")
-    for day, url in sorted(found, reverse=True)[:20]:
-        print(day, url)
     if ok < 2:
-        raise SystemExit("Too few publishers responded")
+        raise RuntimeError("Too few publishers responded")
+    return [url for day, url in sorted(found, reverse=True)[:24]]
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in ("weekly", "trending"):
         raise SystemExit("Usage: python3 tools/scout.py weekly|trending")
-    run(sys.argv[1])
+    for url in discover(sys.argv[1], set(), datetime.date.today()):
+        print(url)

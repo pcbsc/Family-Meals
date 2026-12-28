@@ -8,7 +8,9 @@ Moving from the Android app? Keep it installed. In the old app, open **Today →
 
 ### Automatic updates
 
-Three scheduled ChatGPT tasks use the connected GitHub account to publish verified changes to the public `recipe-trends` branch. Times are Pacific. The tasks run outside the app and require continued access to GitHub.
+[Family Menu checks](https://github.com/pcbsc/Family-Meals/actions/workflows/menu-bots.yml) runs on GitHub Actions and keeps a visible history. The Monday and Friday searches find public leads from recipe publishers. The Tuesday audit checks photo links and retries failures. An individual warning means a link needs another check. Publishers can block automated requests even when the picture loads on a phone. Select **Run workflow** on **main** to repeat all three checks.
+
+The GitHub jobs have read-only access. Three separate scheduled ChatGPT tasks review the results, look for additional sources, and use the connected GitHub account to publish only verified changes to the public `recipe-trends` branch. When no candidate qualifies the existing edition stays in place. Each task can research directly if GitHub Actions is delayed. The tasks run outside the app and require continued access to GitHub. Times below are Pacific.
 
 - Monday at 7 AM, the recipe scout looks for up to three additions to `weekly.json`, prioritizing Korean and fusion cooking with firsthand reviews. The feed holds up to 12 picks.
 - Tuesday at 7 AM, the photo check looks for broken links and better matches for similar dishes. Corrections go in `photos.json`. Run `python3 tools/check-photos.py` for a read-only link check. Use `--local` for bundled feeds. Review the dish and attribution before replacing a photo.
