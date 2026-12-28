@@ -2,6 +2,107 @@
   "updated": "2026-12-28",
   "items": [
     {
+      "name": "Crispy Potsticker Salad (Bibim Mandu)",
+      "emoji": "🥟",
+      "by": "Sue Pressey, My Korean Kitchen",
+      "url": "https://mykoreankitchen.com/bibim-mandu-korean-potsticker-salad/",
+      "imageUrl": "https://mykoreankitchen.com/wp-content/uploads/2013/12/1.-Bibim-Mandu-500x500.jpg",
+      "review": "One cook loved the crunch of the carrots, cucumber and cabbage. Another halved the gochujang and swapped in zucchini. Serve the dressing separately so everyone can choose the heat.",
+      "meal": "lunch",
+      "minutes": 25,
+      "prep": 10,
+      "spicy": 1,
+      "servings": 4,
+      "ingredients": [
+        "16 frozen chicken or vegetable potstickers (about 1 lb)",
+        "2 tsp neutral oil, if needed for the pan",
+        "3 cups shredded green cabbage",
+        "1 cup shredded carrots",
+        "1 small cucumber, cut into thin strips",
+        "2 tsp gochujang",
+        "1 tbsp rice vinegar",
+        "2 tsp reduced-sodium soy sauce",
+        "2 tsp maple syrup",
+        "1 tsp toasted sesame oil",
+        "1 tbsp water",
+        "1 tsp sesame seeds"
+      ],
+      "steps": [
+        "Whisk the vinegar, soy sauce, maple syrup, sesame oil and water together. Set aside some mild dressing before stirring the gochujang into the rest.",
+        "Pan-fry the frozen potstickers according to the package, using oil and steaming water as directed. For poultry filling, check that the middle reaches 165°F (74°C). Follow any higher package temperature.",
+        "While they cook, toss the cabbage, carrots and cucumber together. Split the vegetables among four shallow bowls.",
+        "Use a clean spatula to place four hot dumplings on each salad, crisp side up. Sprinkle on the sesame seeds and pass the dressings at the table."
+      ],
+      "cuisine": "korean"
+    },
+    {
+      "name": "Sesame Gochujang Chicken Noodles",
+      "emoji": "🍜",
+      "by": "Nicole Modic, Kalejunkie",
+      "url": "https://kalejunkie.com/20-minute-saucy-gochujang-chicken-noodles/",
+      "imageUrl": "https://kalejunkie.com/wp-content/uploads/2025/06/KJ-20-Minute-Saucy-Gochujang-Chicken-Noodles-6-500x500.jpg",
+      "review": "One reader made this after seeing it on Instagram and liked how fast dinner came together. Another used rice noodles and recommended keeping the fresh herbs.",
+      "meal": "dinner",
+      "minutes": 25,
+      "prep": 8,
+      "spicy": 1,
+      "servings": 4,
+      "ingredients": [
+        "12 oz dried ramen noodles, seasoning packets removed",
+        "1 lb ground chicken",
+        "1 tbsp neutral oil",
+        "2 cloves garlic, minced",
+        "3 tbsp tahini",
+        "1 tbsp gochujang",
+        "2 tbsp reduced-sodium soy sauce",
+        "2 tbsp plain tomato sauce",
+        "1 tbsp brown sugar",
+        "1 tsp toasted sesame oil",
+        "1/2 cup warm water",
+        "3 green onions, sliced, whites and greens separated",
+        "2 tbsp chopped cilantro"
+      ],
+      "steps": [
+        "Set a pot of water over high heat. Whisk the warm water into the tahini a little at a time, then mix in gochujang, soy sauce, tomato sauce, sugar and sesame oil.",
+        "Heat the neutral oil in a wide skillet over medium-high. Add the chicken and break it into small pieces. Cook for 6 to 8 minutes or until the largest pieces reach 165°F (74°C). Wash hands and replace utensils that touched raw poultry.",
+        "Stir the garlic and onion whites into the chicken for 30 seconds. Turn the heat to low and add the sesame sauce.",
+        "Boil the ramen according to its package. Drain, toss with the saucy chicken and heat through. Divide into bowls and scatter the green onion tops and cilantro over each portion."
+      ],
+      "cuisine": "fusion"
+    },
+    {
+      "name": "Melty Kimchi Cheese Kimbap",
+      "emoji": "🍙",
+      "by": "Christie at Home",
+      "url": "https://christieathome.com/blog/cheese-kimchi-kimbap/",
+      "imageUrl": "https://christieathome.com/wp-content/uploads/2023/11/cheese-kimchi-kimbap13-500x500.jpg",
+      "review": "One reader planned to make these rolls again. Another liked the gooey mozzarella and the fact that the rolls need no special equipment.",
+      "meal": "lunch",
+      "minutes": 30,
+      "prep": 15,
+      "spicy": 1,
+      "servings": 4,
+      "ingredients": [
+        "4 sheets roasted gim or nori",
+        "3 cups freshly cooked short-grain rice",
+        "3/4 cup mild kimchi, drained and finely chopped",
+        "2 tsp neutral oil",
+        "1 garlic clove, minced",
+        "2 tsp reduced-sodium soy sauce",
+        "2 tsp toasted sesame oil",
+        "4 oz low-moisture mozzarella, cut into 4 long strips",
+        "1 tsp toasted sesame seeds"
+      ],
+      "steps": [
+        "In a large pan over medium heat, soften the kimchi in the neutral oil for 2 minutes. Add garlic and stir for another 30 seconds.",
+        "Fold the hot rice and soy sauce into the kimchi. Stir until evenly colored and steaming, then turn off the heat and drizzle in half the sesame oil. Cool just until safe to handle.",
+        "Lay a seaweed sheet rough side up. Press a quarter of the warm rice over it with a damp spoon, leaving an inch bare at the far edge. Lay a mozzarella strip across the middle.",
+        "Roll snugly away from you, tucking the near edge around the filling. Dab the bare edge with water to seal. Rest seam down while assembling the other three.",
+        "For a softer center, microwave one roll at a time on a microwave-safe plate in 10-second bursts until the cheese softens. Brush with remaining sesame oil, slice with a damp knife and sprinkle with seeds. Serve promptly."
+      ],
+      "cuisine": "fusion"
+    },
+    {
       "name": "Crispy Shrimp Dumplings (Saeu Mandu)",
       "emoji": "🥟",
       "by": "Korean Bapsang",

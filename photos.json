@@ -6,6 +6,252 @@
       "url": "https://www.judyjoo.com/recipes/kimchi-mac-and-cheese-42/",
       "imageUrl": "https://www.judyjoo.com/siteimages/recipes-headers/resized/165db4e214ad68994878f3c43dc7e012-1000.jpg",
       "similar": false
+    },
+    {
+      "key": "ganjang-chicken",
+      "url": "https://cafedelites.com/honey-soy-baked-chicken-thighs/",
+      "imageUrl": "https://cafedelites.com/wp-content/uploads/2019/02/Honey-Soy-Chicken-IMAGE-32-1-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "yachae-jeon",
+      "url": "https://www.beyondkimchee.com/korean-vegetable-pancakes-yachaejeon/",
+      "imageUrl": "https://www.beyondkimchee.com/wp-content/uploads/2025/02/yachaejeon-korean-vegetable-pancake-thumbnail-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "oatmeal",
+      "url": "https://www.yummytoddlerfood.com/oatmeal-with-fruit/",
+      "imageUrl": "https://www.yummytoddlerfood.com/wp-content/uploads/2021/08/oatmeal-with-fruit-in-kids-bowls-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "apple-pb",
+      "url": "https://www.momables.com/apple-slices-with-peanut-butter/",
+      "imageUrl": "https://www.momables.com/wp-content/uploads/2024/01/Apple-slices-with-peanut-butter-and-chocolate-chips_RC-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "veggies-hummus",
+      "url": "https://www.dinneratthezoo.com/veggie-tray/",
+      "imageUrl": "https://www.dinneratthezoo.com/wp-content/uploads/2020/01/veggie-tray-5-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "ganjang-jeyuk",
+      "url": "https://christieathome.com/blog/non-spicy-korean-pork-bulgogi/",
+      "imageUrl": "https://christieathome.com/wp-content/uploads/2021/03/Korean-Pork-Bulgogi-Non-Spicy-4-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "gyeran-guk",
+      "url": "https://mykoreankitchen.com/how-to-make-egg-drop-soup/",
+      "imageUrl": "https://mykoreankitchen.com/wp-content/uploads/2017/11/1.-Korean-egg-drop-soup-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "mini-meatloaves",
+      "url": "https://tastesbetterfromscratch.com/light-mini-bbq-meatloaf/",
+      "imageUrl": "https://tastesbetterfromscratch.com/wp-content/uploads/2023/02/Mini-Meatloaf25-1-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "teriyaki-chicken",
+      "url": "https://www.tablefortwoblog.com/easy-20-minute-teriyaki-chicken-and-broccoli/",
+      "imageUrl": "https://www.tablefortwoblog.com/wp-content/uploads/2022/06/teriyaki-chicken-and-broccoli-recipe-photo-tablefortwoblog-3-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "quesadillas",
+      "url": "https://www.budgetbytes.com/hearty-black-bean-quesadillas/",
+      "imageUrl": "https://www.budgetbytes.com/wp-content/uploads/2012/02/Hearty-Black-Bean-Quesadillas-stack-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "banana-oat-muffins",
+      "url": "https://www.wellplated.com/banana-oatmeal-muffins/",
+      "imageUrl": "https://www.wellplated.com/wp-content/uploads/2023/04/Banana-Oat-Muffins-for-Kids-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "rice-paper-dumplings",
+      "url": "https://cookingwithayeh.com/rice-paper-dumplings/",
+      "imageUrl": "https://cookingwithayeh.com/wp-content/uploads/2021/09/Rice-Paper-Dumplings-000-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "gochujang-butter-noodles",
+      "url": "https://aaronandclaire.com/gochujang-garlic-butter-noodles/",
+      "imageUrl": "https://aaronandclaire.com/wp-content/uploads/2026/11/Gochujang-Garlic-Butter-Noodles-4-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "pesto-pasta",
+      "url": "https://www.nourish-and-fete.com/pesto-pasta-with-peas/",
+      "imageUrl": "https://www.nourish-and-fete.com/wp-content/uploads/2019/06/pesto-pasta-and-peas-3-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "tomato-egg",
+      "url": "https://christieathome.com/blog/chinese-tomato-egg-stir-fry/",
+      "imageUrl": "https://christieathome.com/wp-content/uploads/2023/11/chinese-tomato-egg-stir-fry-updated-12-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "dal",
+      "url": "https://www.indianhealthyrecipes.com/moong-dal-recipe/",
+      "imageUrl": "https://www.indianhealthyrecipes.com/wp-content/uploads/2021/07/moong-dal-recipe-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "chicken-souvlaki",
+      "url": "https://www.recipetineats.com/chicken-souvlaki-tzatziki/",
+      "imageUrl": "https://www.recipetineats.com/tachyon/2016/07/Chicken-Souvlaki_1.jpg",
+      "similar": false
+    },
+    {
+      "key": "bulgogi-cheesesteak",
+      "url": "https://www.beyondkimchee.com/bulgogi-cheesesteak/",
+      "imageUrl": "https://www.beyondkimchee.com/wp-content/uploads/2022/07/Bulgogi-Cheesesteak-thumbnail-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "bulgogi-pizza",
+      "url": "https://mykoreankitchen.com/bulgogi-pizza/",
+      "imageUrl": "https://mykoreankitchen.com/wp-content/uploads/2015/11/1.-Bulgogi-Pizza-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "gochujang-salmon",
+      "url": "https://www.cooking-therapy.com/gochujang-salmon/",
+      "imageUrl": "https://www.cooking-therapy.com/wp-content/uploads/2023/03/Gochujang-Salmon-1-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "gochujang-wings",
+      "url": "https://mykoreankitchen.com/oven-baked-korean-style-chicken-wings/",
+      "imageUrl": "https://mykoreankitchen.com/wp-content/uploads/2016/03/3.-Korean-Chicken-Wings-Recipe-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "cheese-ramyeon",
+      "url": "https://www.honestfoodtalks.com/cheese-ramen-recipe-spicy-korean/",
+      "imageUrl": "https://www.honestfoodtalks.com/wp-content/uploads/2021/09/spicy-korean-cheese-ramen-recipe-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "ssam-night",
+      "url": "https://christieathome.com/blog/korean-pork-belly-lettuce-wraps/",
+      "imageUrl": "https://christieathome.com/wp-content/uploads/2021/05/korean-pork-belly-lettuce-wraps-2-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "beef-bulgogi-bowl",
+      "url": "https://www.recipetineats.com/korean-beef-bulgogi-rice-bowls-the-easy-way/",
+      "imageUrl": "https://www.recipetineats.com/tachyon/2025/09/Easy-Korean-Bulgogi-Beef-Bowls_7.jpg",
+      "similar": false
+    },
+    {
+      "key": "soy-garlic-drumsticks",
+      "url": "https://mykoreankitchen.com/sticky-honey-soy-chicken-drumsticks/",
+      "imageUrl": "https://mykoreankitchen.com/wp-content/uploads/2016/08/1.-Sticky-Honey-Soy-Chicken-Drumsticks-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "korean-chicken-sandwich",
+      "url": "https://aaronandclaire.com/best-korean-fried-chicken-sandwich-recipe/",
+      "imageUrl": "https://aaronandclaire.com/wp-content/uploads/2022/03/korean-fried-chicken-sandwich_t-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "kimchi-omurice",
+      "url": "https://www.cherryonmysundae.com/2013/09/omurice-with-kimchi-fried-rice.html",
+      "imageUrl": "https://www.cherryonmysundae.com/wp-content/uploads/2013/09/omurice-with-kimchi-fried-rice-feature-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "bagels-cream-cheese",
+      "url": "https://www.halfbakedharvest.com/bagel-and-smoked-salmon-bar/",
+      "imageUrl": "https://www.halfbakedharvest.com/wp-content/uploads/2018/03/Bagel-and-Smoked-Salmon-Bar-1.jpg",
+      "similar": false
+    },
+    {
+      "key": "egg-cheese-bagel",
+      "url": "https://www.halfbakedharvest.com/bacon-egg-cheese-bagels/",
+      "imageUrl": "https://www.halfbakedharvest.com/wp-content/uploads/2026/12/Make-Ahead-Bacon-Egg-and-Cheese-Bagels-1-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "pb-banana-toast",
+      "url": "https://www.eatingbirdfood.com/peanut-butter-breakfast-toast-4-ways/",
+      "imageUrl": "https://www.eatingbirdfood.com/wp-content/uploads/2015/04/Banana-Blueberry-Raspberry-Toast-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "ganjang-salmon",
+      "url": "https://www.kitchensanctuary.com/soy-glazed-salmon/",
+      "imageUrl": "https://www.kitchensanctuary.com/wp-content/uploads/2026/06/Glazed-Salmon-with-Garlic-Greens-Square-FS-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "kimchi-udon",
+      "url": "https://www.bonappetit.com/recipe/kimchi-udon-with-scallions",
+      "imageUrl": "https://assets.bonappetit.com/photos/57d96bcb5a14a530086ef6aa/1:1/w_1000,c_limit/kimchi-udon-with-scallions.jpg",
+      "similar": false
+    },
+    {
+      "key": "cucumber-bites",
+      "url": "https://kitchenfunwithmy3sons.com/cucumber-bites/",
+      "imageUrl": "https://kitchenfunwithmy3sons.com/wp-content/uploads/2023/08/cucumber-bites-feature-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "milk-bingsu",
+      "url": "https://mykoreankitchen.com/mango-bingsu/",
+      "imageUrl": "https://mykoreankitchen.com/wp-content/uploads/2023/07/4.-Mango-Bingsoo.jpg",
+      "similar": false
+    },
+    {
+      "key": "chia-pudding",
+      "url": "https://natashaskitchen.com/chia-seed-pudding/",
+      "imageUrl": "https://natashaskitchen.com/wp-content/uploads/2025/05/Chia-Pudding-SQ-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "turkey-avocado-wraps",
+      "url": "https://www.melskitchencafe.com/turkey-avocado-veggie-wraps/",
+      "imageUrl": "https://www.melskitchencafe.com/wp-content/uploads/2023/01/veggie-turkey-wrap9-500x500.jpg",
+      "similar": false
+    },
+    {
+      "key": "pesto-panini",
+      "url": "https://www.closetcooking.com/caprese-grilled-cheese-sandwich/",
+      "imageUrl": "https://www.closetcooking.com/wp-content/uploads/2011/09/CapreseGrilledCheeseSandwich5002161-1.jpg",
+      "similar": false
+    },
+    {
+      "key": "saengseon-jeon",
+      "url": "https://stellanspice.com/fish-jeon/",
+      "imageUrl": "https://stellanspice.com/wp-content/uploads/2024/01/fish-jeon-2-500x500.jpeg",
+      "similar": false
+    },
+    {
+      "key": "kimchi-carbonara",
+      "url": "https://chefchrischo.com/kimchi-pasta/",
+      "imageUrl": "https://chefchrischo.com/wp-content/uploads/2023/12/kimchi_pasta_carbonara-16.jpg",
+      "similar": false
+    },
+    {
+      "key": "pork-tenderloin-apples",
+      "url": "https://www.inspiredtaste.net/21117/perfect-roasted-pork-tenderloin-recipe-with-apples/",
+      "imageUrl": "https://www.inspiredtaste.net/wp-content/uploads/2025/10/Roasted-Pork-Tenderloin-Recipe.jpg",
+      "similar": false
+    },
+    {
+      "key": "keema-matar",
+      "url": "https://www.teaforturmeric.com/keema-matar/",
+      "imageUrl": "https://www.teaforturmeric.com/wp-content/uploads/2023/05/Keema-Matar-04-500x500.jpg",
+      "similar": false
     }
   ]
 }

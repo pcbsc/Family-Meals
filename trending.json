@@ -2,34 +2,134 @@
   "updated": "2026-12-28",
   "items": [
     {
-      "name": "No-Fold Chicken Dumplings", "emoji": "🥟", "by": "Kalejunkie", "platform": "TikTok",
+      "name": "Crispy Parmesan Ranch Potatoes",
+      "emoji": "🥔",
+      "by": "Nicole Modic, Kalejunkie",
+      "url": "https://kalejunkie.com/5-ingredient-crispy-parmesan-ranch-potatoes/",
+      "imageUrl": "https://kalejunkie.com/wp-content/uploads/2026/11/Crispy-parmesan-ranch-Potatoes-10-500x500.jpg",
+      "review": "A reader gave the ranch version five stars and thanked the cook for a delicious Christmas. The cheese firms as it cools, so give the potatoes a full 10 minutes before lifting them.",
+      "meal": "snack",
+      "minutes": 50,
+      "prep": 10,
+      "spicy": 0,
+      "servings": 4,
+      "ingredients": [
+        "1 1/2 lb small yellow potatoes, scrubbed and dried",
+        "2 tsp olive oil",
+        "1 tbsp dry ranch seasoning",
+        "2 tbsp unsalted butter, melted",
+        "1 cup finely grated Parmesan",
+        "1 tbsp chopped chives"
+      ],
+      "steps": [
+        "Heat the oven to 425°F (220°C). Line a 9-by-13-inch metal baking pan with parchment rated for that temperature.",
+        "Have an adult halve the potatoes and score shallow crossing lines in the cut surfaces. Toss with oil and a teaspoon of the ranch seasoning.",
+        "Mix the butter, Parmesan and remaining seasoning. Spread a thin, even layer on the parchment and press the potatoes into it, flat sides down.",
+        "Roast for 25 to 30 minutes until the cheese is golden and a fork slides easily into the centers. Cool in the pan for 10 minutes to set the crust. Separate with a thin spatula and finish with chives."
+      ],
+      "platform": "Creator trend",
+      "trend": "On Dec 22, 2026, Nicole Modic called her Parmesan ranch potatoes her most viral recipe of the year and shared a French onion variation.",
+      "evidence": "https://kalejunkie.com/crispy-french-onion-potatoes/"
+    },
+    {
+      "name": "No-Fold Chicken Dumplings",
+      "emoji": "🥟",
+      "by": "Kalejunkie",
+      "platform": "TikTok",
       "url": "https://kalejunkie.com/viral-no-fold-dumplings/",
       "evidence": "https://kalejunkie.com/viral-no-fold-dumplings/",
       "trend": "In March 2026, Nicole Modic spotted cooks on TikTok pressing filling straight onto wrappers to skip the pleating.",
       "review": "One reader made several batches. Another liked the sauce with pork and carrots. Allow time for cooking in batches.",
-      "servings": 4, "minutes": 35, "prep": 15, "spicy": 0, "meal": "dinner",
-      "ingredients": ["1 lb ground chicken", "2 green onions, minced", "1 tsp grated ginger", "1 tbsp reduced-sodium soy sauce", "1 tsp toasted sesame oil", "24 round dumpling wrappers", "1 tbsp vegetable oil", "1/2 cup water", "2 tbsp rice vinegar", "1 tbsp reduced-sodium soy sauce for dipping"],
-      "steps": ["Mix the chicken, green onions, ginger, soy sauce and sesame oil in a bowl. Press a thin, even layer onto each wrapper with a spoon. Wash hands and clean surfaces after handling poultry.", "Heat a little oil in a large nonstick pan over medium heat. Arrange one layer of dumplings chicken-side down. Cook for 3 minutes until golden.", "Turn them over. Carefully add a splash of water at the edge, cover and steam for 4 to 5 minutes until the chicken reaches 165°F. Keep cooked dumplings on a clean plate. Repeat with remaining batches.", "Stir the vinegar and dipping soy sauce together. Serve in small bowls alongside the dumplings."]
+      "servings": 4,
+      "minutes": 35,
+      "prep": 15,
+      "spicy": 0,
+      "meal": "dinner",
+      "ingredients": [
+        "1 lb ground chicken",
+        "2 green onions, minced",
+        "1 tsp grated ginger",
+        "1 tbsp reduced-sodium soy sauce",
+        "1 tsp toasted sesame oil",
+        "24 round dumpling wrappers",
+        "1 tbsp vegetable oil",
+        "1/2 cup water",
+        "2 tbsp rice vinegar",
+        "1 tbsp reduced-sodium soy sauce for dipping"
+      ],
+      "steps": [
+        "Mix the chicken, green onions, ginger, soy sauce and sesame oil in a bowl. Press a thin, even layer onto each wrapper with a spoon. Wash hands and clean surfaces after handling poultry.",
+        "Heat a little oil in a large nonstick pan over medium heat. Arrange one layer of dumplings chicken-side down. Cook for 3 minutes until golden.",
+        "Turn them over. Carefully add a splash of water at the edge, cover and steam for 4 to 5 minutes until the chicken reaches 165°F. Keep cooked dumplings on a clean plate. Repeat with remaining batches.",
+        "Stir the vinegar and dipping soy sauce together. Serve in small bowls alongside the dumplings."
+      ]
     },
     {
-      "name": "Mala Cabbage Rice Bowls", "emoji": "🥬", "by": "Nomadette", "platform": "Social recipe remix",
+      "name": "Mala Cabbage Rice Bowls",
+      "emoji": "🥬",
+      "by": "Nomadette",
+      "platform": "Social recipe remix",
       "url": "https://nomadette.com/mala-dirty-cabbage/",
       "evidence": "https://nomadette.com/mala-dirty-cabbage/",
       "trend": "Nomadette’s October 2026 recipe gave the viral dirty cabbage trend a Sichuan twist. This milder bowl uses Korean bean paste.",
       "review": "A reader reported good results swapping in ssamjang and finishing with chili oil.",
-      "servings": 4, "minutes": 25, "prep": 10, "spicy": 1, "meal": "dinner",
-      "ingredients": ["4 cups hot cooked rice", "1 tbsp vegetable oil", "1 lb ground pork", "6 cups shredded green cabbage", "3 cloves garlic, minced", "1 tbsp ssamjang", "1 tsp rice vinegar", "3 tbsp water", "1/4 tsp ground Sichuan pepper", "2 green onions, sliced", "1 tsp chili oil (optional)"],
-      "steps": ["Stir ssamjang, vinegar and water together. Divide hot rice among bowls.", "Heat oil in a wide skillet over medium-high heat. Break up pork and brown for 6 to 8 minutes until the center reaches 160°F.", "Add cabbage in handfuls and toss for 4 minutes until tender at the edges. Stir in garlic and the sauce and cook for 2 minutes.", "Spoon over rice and sprinkle with green onions. Let everyone add Sichuan pepper and chili oil to taste."]
+      "servings": 4,
+      "minutes": 25,
+      "prep": 10,
+      "spicy": 1,
+      "meal": "dinner",
+      "ingredients": [
+        "4 cups hot cooked rice",
+        "1 tbsp vegetable oil",
+        "1 lb ground pork",
+        "6 cups shredded green cabbage",
+        "3 cloves garlic, minced",
+        "1 tbsp ssamjang",
+        "1 tsp rice vinegar",
+        "3 tbsp water",
+        "1/4 tsp ground Sichuan pepper",
+        "2 green onions, sliced",
+        "1 tsp chili oil (optional)"
+      ],
+      "steps": [
+        "Stir ssamjang, vinegar and water together. Divide hot rice among bowls.",
+        "Heat oil in a wide skillet over medium-high heat. Break up pork and brown for 6 to 8 minutes until the center reaches 160°F.",
+        "Add cabbage in handfuls and toss for 4 minutes until tender at the edges. Stir in garlic and the sauce and cook for 2 minutes.",
+        "Spoon over rice and sprinkle with green onions. Let everyone add Sichuan pepper and chili oil to taste."
+      ]
     },
     {
-      "name": "Saucy Mongolian Beef Noodles", "emoji": "🍜", "by": "Kalejunkie", "platform": "Instagram",
+      "name": "Saucy Mongolian Beef Noodles",
+      "emoji": "🍜",
+      "by": "Kalejunkie",
+      "platform": "Instagram",
       "url": "https://kalejunkie.com/viral-saucy-mongolian-noodles/",
       "evidence": "https://kalejunkie.com/viral-saucy-mongolian-noodles/",
       "trend": "In April 2026, the creator reported that her sweet and savory noodle dinner took off on Instagram.",
       "review": "One cook added it to the regular dinner rotation. Another reported success with a one-pot version.",
-      "servings": 4, "minutes": 25, "prep": 8, "spicy": 0, "meal": "dinner",
-      "ingredients": ["10 oz spaghetti", "2 cups small broccoli florets", "1 lb lean ground beef", "3 cloves garlic, minced", "1 tsp grated ginger", "3 tbsp reduced-sodium soy sauce", "1 tbsp brown sugar", "1 tsp cornstarch", "1/2 cup cold water", "2 green onions, sliced"],
-      "steps": ["Boil the spaghetti according to the packet. Add the broccoli for the last 2 minutes. Drain together.", "Whisk the soy sauce, brown sugar, cold water and cornstarch in a cup.", "Brown the beef in a large skillet over medium-high heat, breaking it up for 6 to 8 minutes until it reaches 160°F. Add garlic and ginger and stir for 30 seconds.", "Stir the sauce again and pour it over the beef. Let it bubble for 1 minute, then toss with the pasta and broccoli. Top with green onions."]
+      "servings": 4,
+      "minutes": 25,
+      "prep": 8,
+      "spicy": 0,
+      "meal": "dinner",
+      "ingredients": [
+        "10 oz spaghetti",
+        "2 cups small broccoli florets",
+        "1 lb lean ground beef",
+        "3 cloves garlic, minced",
+        "1 tsp grated ginger",
+        "3 tbsp reduced-sodium soy sauce",
+        "1 tbsp brown sugar",
+        "1 tsp cornstarch",
+        "1/2 cup cold water",
+        "2 green onions, sliced"
+      ],
+      "steps": [
+        "Boil the spaghetti according to the packet. Add the broccoli for the last 2 minutes. Drain together.",
+        "Whisk the soy sauce, brown sugar, cold water and cornstarch in a cup.",
+        "Brown the beef in a large skillet over medium-high heat, breaking it up for 6 to 8 minutes until it reaches 160°F. Add garlic and ginger and stir for 30 seconds.",
+        "Stir the sauce again and pour it over the beef. Let it bubble for 1 minute, then toss with the pasta and broccoli. Top with green onions."
+      ]
     }
   ]
 }
