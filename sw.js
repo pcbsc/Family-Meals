@@ -1,7 +1,7 @@
 // Service worker: keeps the app working without internet, and receives
 // recipes shared from other apps (Android's Share menu → Family Menu).
 // Bump VERSION when the list of app files changes.
-const VERSION = "v18";
+const VERSION = "v19";
 const APP_CACHE = `family-menu-app-${VERSION}`;
 const IMAGE_CACHE = "family-menu-images";
 
@@ -117,7 +117,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(APP_CACHE)
-      .then((cache) => cache.addAll(APP_FILES))
+      // Revalidate even recently cached files so a new release cannot install stale modules.
+      .then((cache) => cache.addAll(APP_FILES.map((path) => new self.Request(path, { cache: "reload" }))))
       .then(() => self.skipWaiting()),
   );
 });
