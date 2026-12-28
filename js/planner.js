@@ -45,7 +45,7 @@ export function averageRating(dish) {
 
 export function isFavorite(dish) {
   const avg = averageRating(dish);
-  return !!dish?.favorite || (avg != null && avg >= 3.5);
+  return !!dish?.favorite || (!dish?.hideFavorite && avg != null && avg >= 3.5);
 }
 
 // ---------- A balanced week ----------

@@ -7,6 +7,7 @@ import { SPICE_LEVELS } from "../recipe.js";
 import { state, saveSettings, addStarterDishes, addNewStarters, loadAll, go, refresh, db, cookPrefs } from "../store.js";
 import { grownUp, backHeader, stepper, chip, icon } from "../components.js";
 import { shareConfig, validSetup, newFamilyId, joinLink, parseJoin, startList, readList, forgetToken } from "../share.js";
+import { pairPhones, paired, invite, readInvite, watchPair, reconnect, disconnectPair } from "../pair.js";
 import { startHome, joinHome, syncNow, homeStatus, onHomeStatus } from "../home.js";
 
 /** Healthy swaps, spice level and units: the same switches as on every recipe. */
@@ -192,6 +193,7 @@ function shareCard(setCleanup) {
       status,
       h("button.btn.primary", {
         onclick: once(async () => {
+          if (paired()) { status.textContent = "Disconnect direct sync first."; return; }
           if (!validSetup(apiKey, projectId)) {
             status.textContent = "❌ That doesn't look like a Firebase web API key and project ID.";
             return;
@@ -250,6 +252,7 @@ export function viewJoin({ params }) {
       h("button.btn.primary.big.wide", {
         onclick: once(async () => {
           if (!(await grownUp())) return;
+          if (paired()) { status.textContent = "Disconnect direct sync first."; return; }
           const previous = shareConfig();
           if (previous && (previous.familyId !== cfg.familyId || previous.projectId !== cfg.projectId || previous.apiKey !== cfg.apiKey)) {
             status.textContent = "Already linked to another home. Stop sharing in Settings before switching.";
@@ -295,6 +298,91 @@ export function viewJoin({ params }) {
     );
   }
   return h("div.screen.join", body);
+}
+
+const privacy = () => h("details",
+  h("summary", "What gets shared?"),
+  h("p.muted", "Favorites, meal plans, shopping lists, foods marked as already at home and the recipe details needed for those items. Photos, profiles, personal notes, ratings, PINs and API keys stay on this device."),
+  h("p.muted", "PeerJS and Google STUN help the phones find each other and can see network addresses. Food data travels directly between phones, encrypted. Anyone with the link can join and edit. Keep it private."));
+function directCard(setCleanup) {
+  const line = h("p.home-status", { role: "status" });
+  const note = h("p.muted.small", { role: "status" });
+  const heading = h("h2", "📱 Phone to phone");
+  const description = h("p", "Share favorites, meal plans and shopping lists for free. Open Family Menu on both phones to sync automatically.");
+  if (paired()) {
+    setCleanup(watchPair(value => { if (line.textContent !== value) line.textContent = value; }));
+    const link = invite();
+    const send = async () => {
+      try {
+        if (navigator.share) return await navigator.share({ title: "Family Menu", url: link });
+        await navigator.clipboard.writeText(link);
+        note.textContent = "Link copied. Send it privately to the other phone.";
+      } catch (err) {
+        if (err.name !== "AbortError") note.textContent = "Select the link below and copy it.";
+      }
+    };
+    return h("section.card.stack", heading, line,
+      link ? [
+        h("p", "Send this link privately. On the second phone, open it in the browser you use for Family Menu and tap Join this phone."),
+        h("button.btn.primary.wide", { onclick: send }, navigator.share ? "Send private link" : "Copy private link"),
+        h("input.text", { value: link, readOnly: true, "aria-label": "Private pairing link", onfocus: e => e.target.select() }),
+        note,
+      ] : null,
+      h("p.muted", "Changes stay on this phone while you’re apart. They sync next time both apps are open and connected. If needed, try the same Wi-Fi and close duplicate tabs."),
+      privacy(),
+      h("button.btn.soft.wide", { onclick: reconnect }, "Reconnect now"),
+      h("button.btn.ghost.wide", { onclick: async () => {
+        if (!(await confirmSheet("Stop syncing on this phone? Saved meals and lists stay here. Disconnect both phones to retire this link.", { yes: "Disconnect" }))) return;
+        await disconnectPair();
+        refresh();
+      } }, "Disconnect this phone"));
+  }
+  const field = h("input.text", { placeholder: "Paste the private link", "aria-label": "Private link from other phone", autocomplete: "off" });
+  return h("section.card.stack", heading, description,
+    h("p.muted", "No account or Firebase setup. Your favorites combine. For a meal already planned on both phones, the inviting phone’s choice wins."),
+    h("p.muted.small", "Moving from Android? Restore your backup before pairing. Only send your link to someone you trust."),
+    privacy(),
+    h("button.btn.primary.wide", { onclick: once(async () => {
+      try { await pairPhones(); refresh(); }
+      catch (err) { note.textContent = err.message; }
+    }) }, "Create private link"),
+    h("details", h("summary", "I have a link"),
+      h("div.stack", field, h("button.btn.soft.wide", { onclick: () => {
+        const secret = readInvite(field.value);
+        if (!secret) { note.textContent = "Paste the full Family Menu invite link."; return; }
+        go("#/pair?k=" + secret, { replace: true });
+      } }, "Open invitation"))),
+    note);
+}
+
+export function viewPair({ params }) {
+  const secret = readInvite("#/pair?k=" + (params.get("k") || ""));
+  history.replaceState(null, "", "#/pair");
+  const note = h("p.muted", { role: "status" });
+  const cancel = h("button.btn.ghost.wide", { onclick: () => go("#/today", { replace: true }) }, "Go home");
+  if (!secret || paired() || shareConfig()) return h("div.screen.join", h("div.stack",
+    h("h1", "Phone sync"), h("p", !secret ? "Open the complete private invitation again." : "This phone is already linked. Manage the connection in Settings."), cancel));
+  const restore = h("button.btn.soft.wide", { onclick: () => restoreBackup(() => {
+    restore.remove();
+    note.textContent = "Backup restored. You can now join.";
+  }) }, "Restore Android backup first");
+  return h("div.screen.join", h("div.stack",
+    h("div.huge-emoji.center", "📱"), h("h1.center", "Sync with this family?"),
+    h("p", "Only join someone you trust. Both phones can edit favorites, meal plans and shopping lists. Leave both apps open until they connect."),
+    h("p.muted", "Your favorites combine. If you both planned the same meal, the inviting phone’s choice wins."),
+    privacy(), state.settings.onboarded ? null : restore, note,
+    h("button.btn.primary.wide", { onclick: once(async () => {
+      if (!(await grownUp())) return;
+      try {
+        note.textContent = "Preparing this phone…";
+        if (!state.settings.onboarded) {
+          await addStarterDishes();
+          await saveSettings({ onboarded: true, onboardedAt: Date.now(), starterBatch: LATEST_STARTER_BATCH });
+        }
+        await pairPhones(secret);
+        go("#/settings?sync=1", { replace: true });
+      } catch (err) { note.textContent = err.message; }
+    }) }, "Join this phone"), cancel));
 }
 
 function avatarPicker(current, onPick) {
@@ -434,8 +522,9 @@ function restoreBackup(afterRestore) {
     try {
       const data = JSON.parse(await file.text());
       const when = data.savedAt ? new Date(data.savedAt).toLocaleString() : "an unknown date";
-      if (!(await confirmSheet(`Replace the recipes and settings in this copy of Family Menu with the backup from ${when}?`, { yes: "Restore", danger: true }))) return;
+      if (!(await confirmSheet(`Replace the recipes and settings in this copy of Family Menu with the backup from ${when}? Restoring disconnects phone sync.`, { yes: "Restore", danger: true }))) return;
       await db.importAll(data);
+      if (paired()) await disconnectPair();
       await loadAll();
       await addNewStarters();
       toast("Backup restored!", { emoji: "✅" });
@@ -455,7 +544,7 @@ export async function viewSettings({ params, setCleanup }) {
     go("#/today", { replace: true });
     return null;
   }
-  if (params.get("sync") === "1") return h("div.screen.settings", backHeader("Sync phones", { back: "#/today" }), shareCard(setCleanup));
+  if (params.get("sync") === "1") return h("div.screen.settings", backHeader("Sync phones", { back: "#/today" }), shareConfig() ? shareCard(setCleanup) : directCard(setCleanup));
   const s = state.settings;
   let key = s.apiKey;
   const keyStatus = h("p.muted.small", s.apiKey ? "✅ A key is saved on this device." : "No key yet.");
@@ -491,7 +580,7 @@ export async function viewSettings({ params, setCleanup }) {
 
   return h("div.screen.settings",
     backHeader("⚙️ Settings", { back: "#/today" }),
-    h("button.btn.soft.wide", { onclick: () => go("#/settings?sync=1") }, shareConfig()?.home ? "📱 Manage phone sync" : "📱 Sync two phones"),
+    h("button.btn.soft.wide", { onclick: () => go("#/settings?sync=1") }, paired() || shareConfig() ? "📱 Manage phone sync" : "📱 Sync two phones"),
 
     h("section.card", h("h2", "👨‍👩‍👧 Our family"), h("p.muted", "Everyone gets a face for rating dishes and making wishes."), familyEditor()),
 
@@ -504,7 +593,7 @@ export async function viewSettings({ params, setCleanup }) {
     ),
 
     cookWayCard(),
-    shareCard(setCleanup),
+    paired() ? null : shareConfig() ? shareCard(setCleanup) : h("details", h("summary", "Advanced Firebase sharing"), shareCard(setCleanup)),
 
     h("section.card",
       h("h2", "🥗 Food notes for Claude"),
@@ -576,6 +665,7 @@ export async function viewSettings({ params, setCleanup }) {
         h("button.btn.danger", {
           onclick: async () => {
             if (!(await confirmSheet("Erase ALL dishes, photos and plans on this device? This can't be undone. Save a backup first!", { yes: "Erase everything", danger: true }))) return;
+            if (paired()) await disconnectPair();
             for (const store of ["dishes", "photos", "plan", "wishes", "shopping", "settings"]) await db.clear(store);
             await loadAll();
             go("#/welcome", { replace: true });

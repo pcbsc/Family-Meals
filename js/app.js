@@ -11,12 +11,13 @@ import { viewMenu, viewFavorites, viewDiscover } from "./views/menu.js";
 import { viewDish, viewCook } from "./views/dish.js";
 import { viewAdd, viewEdit } from "./views/add.js";
 import { viewShop } from "./views/shop.js";
-import { viewSettings, viewWelcome, viewJoin } from "./views/settings.js";
+import { viewSettings, viewWelcome, viewJoin, viewPair } from "./views/settings.js";
 import { viewFridge } from "./views/fridge.js";
 import { viewStickers } from "./views/stickers.js";
 import { viewKeep } from "./views/keep.js";
 import { viewCookbook } from "./views/cookbook.js";
 import { startUpdates } from "./updates.js";
+import { startPair } from "./pair.js";
 import { startHomeSync } from "./home.js";
 
 // full: hides the tab bar. still: background refreshes don't redraw it (so
@@ -37,6 +38,7 @@ const ROUTES = [
   { re: /^\/shop$/, view: viewShop, tab: "shop" },
   { re: /^\/settings$/, view: viewSettings, tab: "today" },
   { re: /^\/welcome$/, view: viewWelcome, full: true, still: true },
+  { re: /^\/pair$/, view: viewPair, full: true, still: true },
   { re: /^\/join$/, view: viewJoin, full: true, still: true },
   { re: /^\/stickers$/, view: viewStickers, tab: "today" },
   { re: /^\/keep$/, view: viewKeep, tab: "menu" },
@@ -65,7 +67,7 @@ async function render({ keepScroll = false } = {}) {
   const raw = location.hash.replace(/^#/, "") || "/today";
   const [path, query = ""] = raw.split("?");
   // A join link works on a brand-new phone too.
-  if (!state.settings.onboarded && path !== "/welcome" && path !== "/join") return go("#/welcome", { replace: true });
+  if (!state.settings.onboarded && path !== "/welcome" && path !== "/join" && path !== "/pair") return go("#/welcome", { replace: true });
   const route = ROUTES.find((r) => r.re.test(path)) || ROUTES[0];
   if (keepScroll && route === currentRoute && route.still) return;
 
@@ -124,6 +126,7 @@ async function start() {
   startUpdates();
   askToKeepData();
   // A shared home sends this phone's changes and picks up the other phone's.
+  await startPair().catch(err => console.error(err));
   await startHomeSync().catch((err) => console.error(err));
   if (state.settings.onboarded && !state.settings.onboardedAt) saveSettings({ onboardedAt: Date.now() });
   // Anything that fails to save gets said out loud instead of silently lost.

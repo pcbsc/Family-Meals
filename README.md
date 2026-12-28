@@ -89,8 +89,8 @@ plus a weekly meal plan and a shopping list that makes itself. Simple enough for
   unless you say it's still there; onions don't count as green onions, nor chicken as chicken
   broth. Things you type in are sorted into their aisle. Leftover lunches and freezer meals
   aren't shopped for twice.
-- **🏠 Our home on two phones** (optional): both grown-ups' phones share the same menu,
-  photos, week plan, wishes and shopping list, and changes go across in seconds. See
+- **📱 Sync two phones** combines favorites, meal plans and shopping lists automatically
+  when both apps are open and connected. No signup or Firebase setup is needed. See
   [Our home on two phones](#our-home-on-two-phones) below.
 - **📖 Our cookbook** (Menu → Our cookbook): every dish on our menu as a book, by meal, with a
   contents page and each recipe cooked our way. Print it or save it as a PDF to keep or send.
@@ -256,13 +256,40 @@ For a starter recipe, the video is the creator's version, so their amounts may d
 ## Our home on two phones
 
 [Open phone sync](https://pcbsc.github.io/Family-Meals/#/settings?sync=1) from a phone that has
-finished setup. You can also tap **Settings → Sync two phones**. Changes arrive when you open
-the app and about every 20 seconds while it is visible. The current shopping list also checks
-for ticks every six seconds while Shop is open. Offline edits retry after reconnecting.
+finished setup. You can also tap **Settings → Sync two phones**.
 
 **Before pairing**, back up each phone. For an Android APK, choose **Settings → Save backup file**
 and then **Restore from file** in the web version on that same phone. Check Favorites before
 removing anything. A restore replaces that browser's local data and disconnects it from sync.
+
+### Direct sync (default, free, no account)
+
+1. On one phone choose **Create private link** and send the link privately.
+2. On the other phone open it in the browser that holds your favorites and tap **Join this phone**.
+   In an existing shortcut or downloaded copy, use **Sync two phones → I have a link** to paste it.
+3. Keep both apps open online until both show **Both phones are up to date**. They reconnect
+   automatically on subsequent visits. Close extra copies. Use the same week start on both phones.
+
+The two phones exchange favorites, meal slots, grocery extras, recipe additions, checkmarks and
+foods marked as already at home. Missing recipes come with their shared items. The initial merge
+keeps both sets of favorites and uses the inviting phone's choice for a conflicting meal slot.
+Subsequent changes to the same item use the newer timestamp. Keep phone clocks automatic.
+Photos, personal notes, individual ratings, family profiles, PINs and API keys stay local.
+
+PeerJS Cloud handles discovery and Google STUN helps establish direct WebRTC connections.
+They can see network addresses. The phones encrypt payloads with AES-GCM using a random key
+from the invite fragment. No cloud database or TURN relay is used. Treat the invite like a
+password. Disconnect on both phones to retire it. The key is excluded from backups.
+
+There is no background delivery while a phone is closed. Some mobile, VPN and guest networks
+block direct connections. Try a normal home Wi-Fi network. Free signaling availability can vary.
+Until connected, each phone keeps its edits locally.
+
+### Optional advanced Firebase sharing
+
+For existing Firebase users, this option remains under Settings. It uses a separate setup,
+checks for changes about every 20 seconds while visible and checks shopping ticks every six
+seconds while Shop is open. Disconnect direct sync before switching.
 
 The first phone shares its recipes, favorites, photos, meal plans, groceries, wishes, family
 profiles, food notes and preferences. The second phone contributes its own recipes, favorites,
@@ -271,7 +298,7 @@ phone's version wins at pairing. Check shared family and allergy settings before
 Later changes to the same record use the newer timestamp. The PIN and Claude key stay separate.
 The join link and Firebase sign-in tokens are excluded from new backups.
 
-### Free one-time setup
+#### Firebase setup
 
 1. In [Firebase](https://console.firebase.google.com/), create a **new** project on the free
    **Spark** plan. Skip Analytics, billing and trials. No payment method is needed. Free quotas

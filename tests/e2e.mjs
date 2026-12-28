@@ -1315,6 +1315,7 @@ await check("the shopping list is shared live with a second phone", async () => 
   });
   await page.goto(BASE + "#/settings");
   if (await page.getByText("Grown-ups only").count()) await enterPin("1234");
+  if (!(await page.getByLabel("Web API key").isVisible())) await page.getByText("Advanced Firebase sharing").click();
   await page.getByLabel("Web API key").fill("AIzaSyD-abcdefghijklmnopqrstuvwxyz012");
   await page.getByLabel("Project ID").fill("test-family-menu");
   await page.getByText("🏠 Share our home").click();
@@ -1389,6 +1390,7 @@ await check("our whole home is shared with a second phone, both ways", async () 
   await page.evaluate(async (id) => (await import("./js/store.js")).deleteDish(id), deletedBefore);
   await page.goto(BASE + "#/settings");
   if (await page.getByText("Grown-ups only").count()) await enterPin("1234");
+  if (!(await page.getByLabel("Web API key").isVisible())) await page.getByText("Advanced Firebase sharing").click();
   await page.getByLabel("Web API key").fill("AIzaSyD-abcdefghijklmnopqrstuvwxyz012");
   await page.getByLabel("Project ID").fill("test-family-menu");
   await page.getByText("🏠 Share our home").click();

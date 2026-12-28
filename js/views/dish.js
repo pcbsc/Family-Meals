@@ -9,7 +9,7 @@ import {
   scaleIngredient, parseIngredient, findTimers, cleanLink, toMetric, metricText, SPICE_LEVELS, keyIngredients,
   isChiliLine, haveCovers, normalizeItemName, kidJob, needsGrownUp, ingredientsInStep,
 } from "../recipe.js";
-import { dateKey } from "../planner.js";
+import { dateKey, isFavorite } from "../planner.js";
 import { recipePreview } from "../recipe-photos.js";
 import { videoInfo } from "../video.js";
 import { leftoversFor, rangeText } from "../storage.js";
@@ -363,14 +363,14 @@ export function viewDish({ match }) {
       h("span.fact", icon(dish.spicy ? "chili" : "smile"), SPICE[dish.spicy || 0]),
     ),
     h("div.dish-actions",
-      h(`button.action${dish.favorite ? ".on" : ""}`, {
-        "aria-pressed": dish.favorite ? "true" : "false",
+      h(`button.action${isFavorite(dish) ? ".on" : ""}`, {
+        "aria-pressed": isFavorite(dish) ? "true" : "false",
         onclick: async () => {
-          await updateDish(dish.id, { favorite: !dish.favorite });
-          if (!dish.favorite) confetti(["❤️", "💖", "⭐"]);
+          await updateDish(dish.id, { favorite: !isFavorite(dish), hideFavorite: isFavorite(dish) });
+          if (!isFavorite(dish)) confetti(["❤️", "💖", "⭐"]);
           refresh();
         },
-      }, dish.favorite ? h("span.action-emoji", "❤️") : icon("heart"), "Favorite"),
+      }, isFavorite(dish) ? h("span.action-emoji", "❤️") : icon("heart"), "Favorite"),
       h("button.action", { onclick: () => rateSheet(dish) }, icon("star"), "Rate"),
       h("button.action", { onclick: () => planItSheet(dish) }, icon("calendar"), "Plan it"),
     ),

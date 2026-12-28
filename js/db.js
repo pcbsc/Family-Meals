@@ -1,7 +1,7 @@
 // Everything the app knows lives in IndexedDB on this device: dishes, photos,
 // the plan, wishes, shopping-list ticks and settings. Nothing is sent anywhere
 // except the Claude requests the family starts themselves, and, when the family
-// shares their home, changes to their own Firebase project (see home.js).
+// pairs phones, encrypted changes directly or via their optional Firebase project.
 
 const DB_NAME = "family-menu";
 const VERSION = 1;
@@ -54,9 +54,9 @@ export async function get(store, id) {
 }
 
 // Told about every save and delete (except quiet ones), so a shared home can pass them on.
-let changeHook = null;
+const hooks = new Set();
 export function onChange(fn) {
-  changeHook = fn;
+  hooks.add(fn);
 }
 
 export async function put(store, value, { quiet = false } = {}) {
@@ -64,7 +64,7 @@ export async function put(store, value, { quiet = false } = {}) {
   const tx = db.transaction(store, "readwrite");
   tx.objectStore(store).put(value);
   await done(tx);
-  if (!quiet) changeHook?.(store, value, null);
+  if (!quiet) for (const hook of hooks) hook(store, value, null);
   return value;
 }
 
@@ -73,7 +73,7 @@ export async function remove(store, id, { quiet = false } = {}) {
   const tx = db.transaction(store, "readwrite");
   tx.objectStore(store).delete(id);
   await done(tx);
-  if (!quiet) changeHook?.(store, null, id);
+  if (!quiet) for (const hook of hooks) hook(store, null, id);
 }
 
 export async function clear(store) {
@@ -130,7 +130,7 @@ export async function exportAll() {
     } else if (store === "settings") {
       // The Claude key stays on this device; a backup file gets passed around.
       // So does this phone's own record of what it has shared with the home.
-      out.settings = rows.filter((r) => r.key !== "home-sync").map((r) => (r.key === "main" ? { ...r, value: { ...r.value, apiKey: "", share: null } } : r));
+      out.settings = rows.filter((r) => r.key !== "home-sync" && r.key !== "pair-sync").map((r) => (r.key === "main" ? { ...r, value: { ...r.value, apiKey: "", share: null } } : r));
     } else {
       out[store] = rows;
     }
@@ -164,7 +164,7 @@ export async function importAll(data) {
   } catch {
     throw damaged();
   }
-  rows.settings = rows.settings.filter((r) => r.key !== "home-sync").map((r) =>
+  rows.settings = rows.settings.filter((r) => r.key !== "home-sync" && r.key !== "pair-sync").map((r) =>
     r.key === "main" ? { ...r, value: { ...r.value, apiKey: current?.value?.apiKey || "", share: null } } : r,
   );
   const db = await open();
@@ -213,4 +213,23 @@ export async function takeSharedItem() {
   tx.objectStore("shared").clear();
   await done(tx);
   return latest;
+}
+
+// Apply a peer snapshot and its record versions together. Queue the transaction
+// before handing control back to the UI so subsequent local edits stay newer.
+export async function applyPairChanges(writes, state) {
+  const db = await open();
+  const tx = db.transaction(Object.keys(writes), "readwrite");
+  for (const [store, changes] of Object.entries(writes)) {
+    const os = tx.objectStore(store);
+    for (const [id, value] of changes) {
+      if (value === null) os.delete(id);
+      else os.put(value);
+      if (store === "settings") {
+        if (id === "main") state.settings = value.value;
+      } else if (value === null) state[store].delete(id);
+      else state[store].set(id, value);
+    }
+  }
+  await done(tx);
 }

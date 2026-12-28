@@ -1,3 +1,4 @@
+import { paired, watchPair } from "../pair.js";
 // Shopping list: the week's plan plus any recipes added from their pages, merged
 // into one list sorted by aisle. Things we already have are set aside, ticked
 // things go into "what we have" when shopping's done, and the list can be shared
@@ -446,7 +447,7 @@ export function viewShop({ params, setCleanup }) {
         h("button.btn.primary.shop-send", { onclick: () => sendList(items, list) }, icon("share-white"), "Send the list"),
       ),
       tickedCount ? h("button.btn.ghost.center-btn", { onclick: redrawAfter(() => list.untickAll()) }, "Untick all") : null,
-      h("p.muted.small.center", h("a", { href: "#/settings?sync=1" }, shared ? "📱 Manage phone sync" : "📱 Sync two phones")),
+      h("p.muted.small.center", h("a", { href: "#/settings?sync=1" }, shared || paired() ? "📱 Manage phone sync" : "📱 Sync two phones")),
     ].filter(Boolean));
 
     if (shared && remote && !problem) {
@@ -468,8 +469,15 @@ export function viewShop({ params, setCleanup }) {
     });
   }
 
+  const pairLine = h("a.muted.small.center", { href: "#/settings?sync=1" });
+  if (paired()) {
+    const off = watchPair(text => { if (pairLine.textContent !== text) pairLine.textContent = text; });
+    window.addEventListener("paired-shopping", draw);
+    setCleanup(() => { off(); window.removeEventListener("paired-shopping", draw); });
+  }
   return h("div.screen.shop",
     h("header.top.shop-top", icon("cart", "shop-cart"), h("h1.grow", "Shopping list"), icon("mascot-thumb", "shop-mascot")),
+    paired() ? pairLine : null,
     member ? null : h("div.week-nav",
       h("button.icon-btn", { "aria-label": "Last week", onclick: () => go(`#/shop?w=${dateKey(addDays(start, -7))}`, { replace: true }) }, "◀"),
       h("div.week-range", h("strong", `${prettyDate(start, { month: "short", day: "numeric" })} – ${prettyDate(addDays(start, 6), { month: "short", day: "numeric" })}`)),
