@@ -11,6 +11,7 @@ import {
 import { shareConfig, readList, writeList, startList, tickId, extraId } from "../share.js";
 import { MEALS } from "../seed.js";
 import { icon, dishArt } from "../components.js";
+import { FOODS } from "../storage.js";
 import { putAwaySheet } from "./keep.js";
 
 // Aisle pictures from the Canva design; the other aisles keep their emoji.
@@ -54,6 +55,12 @@ const forShare = (items) => items.map(({ key, name, amount, aisle, pantry, have,
   ({ key, name, amount: amount || "", aisle, pantry: !!pantry, have: !!have, dishes: Array.isArray(dishes) ? dishes.join(", ") : dishes || "" }));
 
 /** The aisle for something typed in: milk goes with the eggs, paper towels stay in "Other things". */
+const groceryNames = [...new Set([
+  "Milk", "Eggs", "Bread", "Rice", "Chicken", "Butter", "Cheese", "Yogurt", "Tofu", "Pasta",
+  "Paper towels", "Dish soap", "Toilet paper", "Trash bags", "Laundry detergent",
+  ...FOODS.map((food) => food.name.split(/[,(&]/)[0].trim()),
+])];
+
 const extraAisle = (text) => aisleFor(`${normalizeItemName(text)} ${String(text).toLowerCase()}`);
 
 /** What "Done shopping" puts in "what we have": ticked foods (not paper towels). */
@@ -242,6 +249,11 @@ export function viewShop({ params, setCleanup }) {
   };
 
   const draw = () => {
+    // Keep a partially typed grocery when another phone updates the list.
+    const previous = body.querySelector("input.text");
+    const editing = previous && previous === document.activeElement;
+    const draft = previous?.value || "";
+    const caret = previous?.selectionStart;
     clearChildren(body);
     const shop = shoppingFor(weekKey);
     const mine = weekItems(start, shop, { onlyAhead });
@@ -365,9 +377,34 @@ export function viewShop({ params, setCleanup }) {
       body.querySelector("input.text")?.focus();
     };
     input.addEventListener("keydown", (e) => e.key === "Enter" && addExtra());
+    const suggestions = h("div.shop-suggestions", { role: "group", "aria-label": "Suggested groceries" });
+    const showSuggestions = () => {
+      clearChildren(suggestions);
+      const q = input.value.trim().toLowerCase();
+      if (!q) return;
+      const listed = new Set([...items.map((i) => i.name.toLowerCase()), ...list.extras.map((x) => x.text.toLowerCase())]);
+      for (const name of groceryNames.filter((n) => n.toLowerCase().startsWith(q) && !listed.has(n.toLowerCase())).slice(0, 4)) {
+        suggestions.append(h("button.btn.soft.small", { onclick: () => {
+          input.value = name;
+          addExtra();
+        } }, "+ " + name));
+      }
+    };
+    input.addEventListener("input", showSuggestions);
     const tickedCount = items.filter((i) => list.ticked(i.key)).length + list.extras.filter((x) => x.checked).length;
-    body.append(...[
+    body.prepend(
       h("div.row", input, h("button.btn.primary", { "aria-label": "Add", onclick: addExtra }, "➕")),
+      suggestions,
+    );
+    if (draft) {
+      input.value = draft;
+      showSuggestions();
+      if (editing) {
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(caret, caret);
+      }
+    }
+    body.append(...[
       // From the Canva design: Done shopping and Send the list side by side.
       h("div.shop-actions",
         h("button.btn.cook.shop-done", {

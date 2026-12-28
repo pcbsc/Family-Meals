@@ -7,7 +7,7 @@ import { keyIngredients } from "../recipe.js";
 import {
   state, enabledMeals, getSlot, slotDishes, saveSlot, setSlotDishes, saveDish, dishList, members, memberById,
   removeWish, wishLabel, planHistory, go, refresh, snapshotSlots, snapshotDays, restoreSlots, moveSlot, moveSpots, planLeftovers,
-  freezer, planFromFreezer, cookPrefs, lunchInTheWay, copyWeek, haveNames, safeForAll,
+  freezer, planFromFreezer, cookPrefs, lunchInTheWay, copyWeek, saveSettings, haveNames, safeForAll,
 } from "../store.js";
 import { grownUp, dishArt, pickDishes, stepper, chip, progressSheet, needKeySheet, icon } from "../components.js";
 
@@ -345,6 +345,75 @@ function buildPlanRequest({ slotsToFill, days, note, newIdeas }) {
 }
 
 /** The one "fill the week" button: favorites (instant, free) or Claude. */
+// A reusable week remembers weekdays and dishes, never dates or stock.
+function reusableMeals(days) {
+  const meals = [];
+  for (const day of days) for (const { key } of enabledMeals()) {
+    const ids = slotDishes(getSlot(dateKey(day), key))
+      .filter((item) => !item.leftover && !item.fromFreezer).map((item) => item.dishId);
+    if (ids.length) meals.push({ weekday: day.getDay(), meal: key, ids });
+  }
+  return meals;
+}
+
+function availableMeals(days, plan) {
+  const today = dateKey(new Date());
+  return days.flatMap((day) => {
+    const date = dateKey(day);
+    if (date < today) return [];
+    return enabledMeals().flatMap(({ key, label }) => {
+      const slot = getSlot(date, key);
+      if (slot?.items?.length || slot?.choices?.length || slot?.rated) return [];
+      const entry = plan.meals.find((m) => m.weekday === day.getDay() && m.meal === key);
+      if (!entry?.ids?.length || !entry.ids.every((id) => state.dishes.has(id) && safeForAll(state.dishes.get(id)))) return [];
+      return [{ date, meal: key, ids: entry.ids, label: prettyDate(day, { weekday: "short" }) + " · " + label }];
+    });
+  });
+}
+
+async function savedWeeks(days) {
+  if (!(await grownUp())) return;
+  const plans = () => state.settings.savedWeeks || [];
+  const meals = reusableMeals(days);
+  const name = h("input.text", { placeholder: "School nights", maxLength: 40, "aria-label": "Week name" });
+  openSheet((close) => h("div.stack",
+    h("p.muted", "Save meals by weekday. Freezer meals and leftovers stay on the original week."),
+    meals.length ? h("div.row", name, h("button.btn.primary", { onclick: once(async () => {
+      const title = name.value.trim();
+      if (!title) return name.focus();
+      if (plans().some((p) => p.name.toLowerCase() === title.toLowerCase())) return toast("Choose a different name.");
+      await saveSettings({ savedWeeks: [...plans(), { name: title, meals }] });
+      await close();
+      toast("Week saved.", { emoji: "📌" });
+    }) }, "Save week")) : h("p", "Plan a meal to save this week."),
+    plans().length ? h("p.muted", "Preview meals for " + rangeText(days[0]) + ". Only open spots from today onward can be filled. Missing dishes and allergy matches are skipped.") : null,
+    plans().map((plan) => {
+      const available = availableMeals(days, plan);
+      return h("details.card.saved-week",
+        h("summary", h("strong", plan.name), h("span.muted", ` · ${available.length} of ${plan.meals.length} fit`)),
+        available.map((m) => h("p", h("strong", m.label), " · ", m.ids.map((id) => state.dishes.get(id).name).join(" + "))),
+        h("div.row",
+          h("button.btn.primary", { disabled: !available.length, onclick: once(async () => {
+            const current = availableMeals(days, plan);
+            const apply = available.filter((a) => current.some((c) => c.date === a.date && c.meal === a.meal));
+            if (!apply.length) return toast("No open spots left.");
+            const snap = snapshotSlots(apply.map((a) => [a.date, a.meal]));
+            for (const a of apply) await setSlotDishes(a.date, a.meal, a.ids);
+            await close();
+            refresh();
+            changed(`Planned ${apply.length} meal${apply.length === 1 ? "" : "s"}.`, snap);
+          }) }, "Fill open spots"),
+          h("button.btn.ghost", { onclick: async () => {
+            if (!(await confirmSheet(`Delete “${plan.name}” from saved weeks? Planned meals will stay.`, { yes: "Delete", danger: true }))) return;
+            await saveSettings({ savedWeeks: plans().filter((p) => p.name !== plan.name) });
+            await close();
+            savedWeeks(days);
+          } }, "Delete"),
+        ));
+    }),
+  ), { title: "Saved weeks" });
+}
+
 function fillSheet(days) {
   openSheet((close) =>
     h("div.button-list",
@@ -621,7 +690,9 @@ export function viewWeek({ params }) {
       h("button.icon-btn", { "aria-label": "Next week", onclick: () => go(`#/week?w=${dateKey(addDays(start, 7))}`, { replace: true }) }, "▶"),
     ),
     !isThisWeek ? h("button.btn.ghost.center-btn", { onclick: () => go("#/week", { replace: true }) }, "Back to this week") : null,
-    h("button.btn.primary.big.wide", { onclick: () => fillSheet(days) }, "✨ Fill our week"),
+    h("div.week-actions",
+      h("button.btn.primary", { onclick: () => fillSheet(days) }, "✨ Fill our week"),
+      h("button.btn.soft", { onclick: () => savedWeeks(days) }, "📌 Saved weeks")),
     // An empty week is one tap from last week's meals.
     days.every((d) => meals.every((m) => !slotDishes(getSlot(dateKey(d), m.key)).length))
       && weekDays(addDays(start, -7)).some((d) => meals.some((m) => slotDishes(getSlot(dateKey(d), m.key)).length))
@@ -633,9 +704,28 @@ export function viewWeek({ params }) {
       ? h("button.btn.ghost.center-btn", { onclick: () => { showPast[dateKey(start)] = true; refresh(); } },
         `Show earlier days (${pastDays})`)
       : null,
+    h("nav.day-jump", { "aria-label": "Jump to a day" }, days.map((day) => {
+      const key = dateKey(day);
+      return h("button", {
+        "aria-label": "Jump to " + prettyDate(day, { weekday: "long", day: "numeric", month: "long" }),
+        "aria-current": key === today ? "date" : null,
+        onclick: () => {
+          if (pastDays && key < today && !showPast[dateKey(start)]) {
+            showPast[dateKey(start)] = true;
+            refresh();
+          }
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            const card = document.getElementById("day-" + key);
+            card?.focus({ preventScroll: true });
+            card?.scrollIntoView({ block: "start" });
+          }));
+        },
+      }, h("span", prettyDate(day, { weekday: "short" })), h("strong", day.getDate()));
+    })),
     h("div.week-grid", days.filter((day) => !pastDays || showPast[dateKey(start)] || dateKey(day) >= today).map((day) => {
       const key = dateKey(day);
       return h(`section.day-card${key === today ? ".today" : ""}${key < today ? ".past" : ""}`,
+        { id: "day-" + key, tabIndex: -1 },
         h("h2.day-name",
           h("span", prettyDate(day, { weekday: "short" })),
           h("span.day-num", day.getDate()),

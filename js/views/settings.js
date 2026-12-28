@@ -5,7 +5,7 @@ import { dateKey } from "../planner.js";
 import { MEALS, AVATARS, STARTER_DISHES, LATEST_STARTER_BATCH } from "../seed.js";
 import { SPICE_LEVELS } from "../recipe.js";
 import { state, saveSettings, addStarterDishes, loadAll, go, refresh, db, cookPrefs } from "../store.js";
-import { grownUp, backHeader, stepper, chip } from "../components.js";
+import { grownUp, backHeader, stepper, chip, icon } from "../components.js";
 import { shareConfig, validSetup, newFamilyId, joinLink, parseJoin, startList, readList, forgetToken } from "../share.js";
 import { startHome, joinHome, syncNow, homeStatus, onHomeStatus } from "../home.js";
 
@@ -528,10 +528,14 @@ export function viewWelcome() {
   const stepHello = () => {
     clearChildren(body);
     body.append(
-      h("img.mascot.welcome-mascot", { src: "img/mascot.png", alt: "" }),
-      h("h1", "Welcome to Family Menu!"),
-      h("p.big-text", "Our dishes, our recipes, and what's for dinner this week."),
-      h("button.btn.primary.big.wide", { onclick: stepFamily }, "Let's set up ▶"),
+      h("div.intro",
+        h("div.intro-art", icon("mascot-cheer"), icon("star-gold"), icon("heart")),
+        h("h1", "Welcome to ", h("span", "Family Menu!")),
+        h("p", "Pick meals together, make a shopping list and cook your family favorites."),
+        h("div.intro-features", [["calendar", "Plan"], ["cart", "Shop"], ["chef-kids", "Cook"]].map(
+          ([art, label]) => h("div", icon(art), label))),
+        h("button.btn.primary.big.wide", { onclick: stepFamily }, "Let's set up  →"),
+      ),
     );
   };
   const stepFamily = async () => {
@@ -546,6 +550,7 @@ export function viewWelcome() {
     }
     clearChildren(body);
     body.append(
+      h("div.step-note", "1 of 2 · Your family"),
       h("h1", "Who eats with us?"),
       h("p.muted", "Change the names and tap a face to pick a different one."),
       familyEditor(),
@@ -555,7 +560,7 @@ export function viewWelcome() {
   const stepMenu = () => {
     clearChildren(body);
     const korean = STARTER_DISHES.filter((d) => d.cuisine === "korean" || d.cuisine === "fusion").length;
-    const finish = async (withStarters) => {
+    const finish = once(async (withStarters) => {
       const people = state.settings.members.length;
       await saveSettings({
         onboarded: true, onboardedAt: Date.now(), starterBatch: LATEST_STARTER_BATCH, braveTries: state.settings.braveTries || [],
@@ -564,10 +569,11 @@ export function viewWelcome() {
       if (withStarters) await addStarterDishes();
       confetti();
       go("#/today", { replace: true });
-    };
+    });
     body.append(
+      h("div.step-note", "2 of 2 · Recipes"),
       h("h1", "Start with some dishes?"),
-      h("p.big-text", `We have ${STARTER_DISHES.length} family recipes ready, almost all with a cooking video: ${korean} Korean and Korean-American favorites (bulgogi, tteokbokki, bulgogi tacos, kimchi quesadillas…), plus American, Italian, Mexican, Chinese, Japanese, Indian, Thai and Mediterranean dishes kids love.`),
+      h("p.big-text", `Explore ${STARTER_DISHES.length} recipes from around the world, including ${korean} Korean and Korean-American favorites. Most have cooking videos.`),
       h("button.btn.primary.big.wide", { onclick: () => finish(true) }, "✅ Yes, add them"),
       h("button.btn.ghost.wide", { onclick: () => finish(false) }, "No thanks, we'll add our own"),
     );

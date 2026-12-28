@@ -325,6 +325,11 @@ export function buildGroceryList(entries, { metric = false } = {}) {
     .sort((a, b) => order[a.aisle] - order[b.aisle] || a.name.localeCompare(b.name));
 }
 
+/** Total recorded time. Zero means there is no useful estimate. */
+export function recipeMinutes(dish) {
+  return (Number(dish.prepMinutes) || 0) + (Number(dish.cookMinutes) || 0);
+}
+
 /** Finds "10 minutes", "1-2 hours", "30 seconds" in a step so cook-along can offer a timer. */
 export function findTimers(step) {
   const re = /(\d+(?:\.\d+)?|[½¼¾])(?:\s*(?:-|–|to)\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/gi;

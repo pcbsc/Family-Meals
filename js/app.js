@@ -6,7 +6,7 @@ import { askToKeepData, putSharedItem } from "./db.js";
 import { isApp, listenForShares } from "./native.js";
 import { viewToday } from "./views/today.js";
 import { viewWeek } from "./views/week.js";
-import { viewMenu, viewDiscover } from "./views/menu.js";
+import { viewMenu, viewFavorites, viewDiscover } from "./views/menu.js";
 import { viewDish, viewCook } from "./views/dish.js";
 import { viewAdd, viewEdit } from "./views/add.js";
 import { viewShop } from "./views/shop.js";
@@ -23,6 +23,7 @@ const ROUTES = [
   { re: /^\/today$/, view: viewToday, tab: "today" },
   { re: /^\/week$/, view: viewWeek, tab: "week" },
   { re: /^\/menu$/, view: viewMenu, tab: "menu" },
+  { re: /^\/favorites$/, view: viewFavorites, tab: "favorites" },
   { re: /^\/discover$/, view: viewDiscover, tab: "menu" },
   { re: /^\/fridge$/, view: viewFridge, tab: "menu" },
   { re: /^\/dish\/([^/]+)$/, view: viewDish, tab: "menu" },
@@ -130,6 +131,16 @@ async function start() {
     toast(full
       ? "This device is out of space, so that wasn't saved. Save a backup, then remove some photos."
       : "Something didn't save. Please try again.", { emoji: "😕", ms: 6000 });
+  });
+  // A second tap on the current tab always takes you to the top.
+  document.querySelector(".tabbar").addEventListener("click", (e) => {
+    const tab = e.target.closest("a");
+    if (!tab) return;
+    scrollMemory.delete(tab.hash.slice(1));
+    if (tab.hash === location.hash) {
+      e.preventDefault();
+      window.scrollTo(0, 0);
+    }
   });
   setRedraw(render);
   window.addEventListener("hashchange", () => {

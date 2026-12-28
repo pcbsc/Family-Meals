@@ -4,11 +4,13 @@ import { h, confetti, toast, prettyDate, once, openSheet, confirmSheet } from ".
 import { dateKey, addDays } from "../planner.js";
 import {
   state, enabledMeals, getSlot, slotDishes, saveSlot, setSlotDishes, go, refresh, saveSettings, members, stickersFor,
-  braveFoods, braveKind, triesOf, TRIES_PER_FOOD, updateDish, addToFreezer, leftoversForLunch, lunchInTheWay,
+  dishList, foodWarnings, braveFoods, braveKind, triesOf, TRIES_PER_FOOD, updateDish, addToFreezer, leftoversForLunch, lunchInTheWay,
 } from "../store.js";
 import { grownUp, dishArt, dishTile, wishFlow, pickDishes, icon, mealIcon, rateRows, braveBite } from "../components.js";
+import { findRecipe } from "./menu.js";
 import { slotSheet } from "./week.js";
 import { usedUp, leftoverNote } from "./dish.js";
+import { recipeMinutes } from "../recipe.js";
 import { factFor } from "../storage.js";
 
 /**
@@ -36,9 +38,9 @@ function changeOrAsk(date, meal) {
   ), { title: `Change ${meal.label.toLowerCase()}?` });
 }
 
-function pickFor(date, meal) {
+function pickFor(date, meal, suggestedId) {
   pickDishes({
-    meal: meal.key,
+    meal: meal.key, suggestedId,
     title: `${meal.emoji} ${meal.label} today`,
     onPick: async (ids) => {
       await setSlotDishes(date, meal.key, ids);
@@ -47,12 +49,45 @@ function pickFor(date, meal) {
   });
 }
 
+// Ideas are read-only. Planning still uses the regular picker.
+function mealIdea(date, meal) {
+  const ideas = dishList().filter((d) => {
+    if (!d.meals?.includes(meal.key)) return false;
+    const warnings = foodWarnings(d);
+    return !warnings.allergies.length && !warnings.dislikes.length;
+  });
+  if (!ideas.length) return null;
+  let index = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000) % ideas.length;
+  const preview = h("button.idea-preview", {
+    "aria-live": "polite", onclick: () => go(`#/dish/${ideas[index].id}`),
+  });
+  function show() {
+    const d = ideas[index];
+    const minutes = recipeMinutes(d);
+    preview.replaceChildren(dishArt(d), h("span.idea-info",
+      h("strong", d.name), h("span", minutes ? `${minutes} min · Recipe ›` : "View recipe ›")));
+  }
+  show();
+  return h("section.idea-card",
+    h("div.idea-heading", mealIcon(meal), `${meal.label} idea`),
+    preview,
+    h("div.idea-actions",
+      h("button.btn.primary", { onclick: () => pickFor(date, meal, ideas[index].id) }, `Pick ${meal.label.toLowerCase()}`),
+      ideas.length > 1 && h("button.btn", { onclick: () => { index = (index + 1) % ideas.length; show(); } },
+        icon("dice"), "Another")),
+  );
+}
+
 /** The next meal, big. */
 function mealCard(date, meal) {
   const slot = getSlot(dateKey(date), meal.key);
   const items = slotDishes(slot);
   if (!items.length) {
     const kidsChoosing = slot?.choices?.length;
+    if (!kidsChoosing) {
+      const idea = mealIdea(date, meal);
+      if (idea) return idea;
+    }
     return h("button.meal-card.empty", {
       style: { "--meal": meal.color },
       onclick: () => (kidsChoosing ? document.querySelector(".kid-choice")?.scrollIntoView({ behavior: "smooth" }) : pickFor(date, meal)),
@@ -314,6 +349,10 @@ export function viewToday() {
       icon("mascot-wave", "today-mascot"),
       h("button.icon-btn.gear", { "aria-label": "Settings (grown-ups)", onclick: () => go("#/settings") }, "⚙️"),
     ),
+    h("nav.today-shortcuts", { "aria-label": "Recipe shortcuts" },
+      h("button", { onclick: findRecipe }, h("span", "🔍"), "Find recipe"),
+      h("button", { onclick: () => go("#/fridge") }, h("span", "🧊"), "Fridge"),
+      h("button", { onclick: () => go("#/add") }, h("span", "➕"), "Add recipe")),
     kidChoices(now),
     lastNight(),
     h("div.meal-cards",

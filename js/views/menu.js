@@ -1,12 +1,15 @@
 // Menu: every dish the family has, as big picture tiles. Discover: recipes
 // from Seonkyoung Longest and other well-known cooks, added with one tap.
-import { h, clearChildren, toast } from "../ui.js";
+import { h, clearChildren, toast, openSheet } from "../ui.js";
 import { MEALS, CATEGORIES, CUISINES, DISCOVER, cuisineOf } from "../seed.js";
 import { isFavorite } from "../planner.js";
 import { state, dishList, rating, go } from "../store.js";
 import { dishTile, backHeader, needKeySheet } from "../components.js";
 import { runImport } from "./add.js";
 
+import { recipeMinutes } from "../recipe.js";
+
+let lastQuick = false;
 let lastFilter = "all";
 let lastKind = "all";
 let lastQuery = "";
@@ -55,6 +58,64 @@ function kindRow(kinds, current, onpick, { all = true } = {}) {
   return row;
 }
 
+// Independent of Menu search, so one tap always shows every favorite.
+export function viewFavorites() {
+  const all = dishList().filter(isFavorite).sort((a, b) => a.name.localeCompare(b.name));
+  const grid = h("div.tile-grid");
+  const draw = (query) => {
+    clearChildren(grid);
+    const terms = query.trim().toLowerCase().split(/\s+/);
+    const list = all.filter((dish) => terms.every((term) => searchText(dish).includes(term)));
+    if (!list.length) grid.append(h("p.muted", "No matches. Try another name or ingredient."));
+    for (const dish of list) grid.append(menuTile(dish));
+  };
+  draw("");
+  return h("div.screen.menu.favorites",
+    h("header.top", h("h1", "❤️ Favorites"), h("strong.muted", String(all.length))),
+    all.length ? [
+      h("p.muted", "Recipes you marked with a heart and dishes your family rated highly."),
+      h("input.search", { type: "search", placeholder: "Search favorites", "aria-label": "Search favorites",
+        oninput: (e) => draw(e.target.value) }),
+      grid,
+    ] : h("div.empty-state", h("div.huge-emoji", "❤️"), h("h2", "Save a family favorite"),
+      h("p", "Open a recipe and tap Favorite to keep it here."),
+      h("button.btn.primary", { onclick: () => go("#/menu") }, "Browse menu")),
+  );
+}
+
+// Search the entire collection, independent of any filters left on Menu.
+export function findRecipe() {
+  openSheet((close) => {
+    const results = h("div.tile-grid");
+    const summary = h("p.muted", { role: "status" });
+    const search = h("input.search", {
+      type: "search", autofocus: true, "aria-label": "Find a recipe", placeholder: "Dish or ingredient",
+      oninput: () => draw(),
+    });
+    const all = dishList().sort((a, b) => Number(isFavorite(b)) - Number(isFavorite(a)) || a.name.localeCompare(b.name));
+    const entries = all.map((dish) => ({ dish, text: searchText(dish) }));
+    function draw() {
+      const terms = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+      const found = entries.filter(({ text }) => terms.every((t) => text.includes(t)));
+      summary.textContent = found.length ? `${found.length} ${found.length === 1 ? "recipe" : "recipes"} · Favorites first` : "No matches. Try a different ingredient.";
+      clearChildren(results);
+      for (const { dish } of found) results.append(menuTile(dish, async () => {
+        await close();
+        go(`#/dish/${dish.id}`);
+      }));
+    }
+    draw();
+    return h("div.stack.find-recipe", search, summary, results);
+  }, { title: "Find a recipe" });
+}
+
+function menuTile(dish, onclick = () => go(`#/dish/${dish.id}`)) {
+  const tile = dishTile(dish, { onclick });
+  const minutes = recipeMinutes(dish);
+  if (minutes) tile.firstElementChild.append(h("span.time-tag", `${minutes} min`));
+  return tile;
+}
+
 export function viewMenu({ params }) {
   let filter = FILTERS.some((f) => f.key === params.get("c")) ? params.get("c") : lastFilter;
   let query = lastQuery;
@@ -66,7 +127,25 @@ export function viewMenu({ params }) {
   const filters = h("div.filters");
   const kindsBox = kinds.length > 1 ? kindRow(kinds, kind, (k) => { kind = k; draw(); }) : null;
 
+  const search = h("input.search", {
+    type: "search", value: query, placeholder: "Search dishes or ingredients",
+    "aria-label": "Search the menu",
+    oninput: (e) => { query = e.target.value; draw(); },
+  });
+  const count = h("strong", { role: "status" });
+  const quick = h("button.quick", { onclick: () => { lastQuick = !lastQuick; draw(); } }, "≤ 30 min");
+  const reset = h("button.reset-menu", { onclick: () => {
+    query = search.value = "";
+    filter = "all";
+    lastQuick = false;
+    if (kindsBox) kindsBox.firstElementChild.click();
+    else draw();
+    kindsBox?.scrollTo(0, 0);
+    filters.scrollLeft = 0;
+    search.focus({ preventScroll: true });
+  } }, "Reset");
   const matches = (d) => {
+    if (lastQuick && !(recipeMinutes(d) > 0 && recipeMinutes(d) <= 30)) return false;
     if (kind !== "all" && cuisineOf(d) !== kind) return false;
     if (filter === "fav") return isFavorite(d);
     if (filter === "spicy") return d.spicy > 0;
@@ -86,21 +165,27 @@ export function viewMenu({ params }) {
       }, h("span.filter-emoji", f.emoji), f.label));
     }
     clearChildren(grid);
-    const q = query.trim().toLowerCase();
+    quick.setAttribute("aria-pressed", String(lastQuick));
+    reset.hidden = !query && filter === "all" && kind === "all" && !lastQuick;
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     const list = dishList()
       .filter(matches)
-      .filter((d) => !q || searchText(d).includes(q))
+      .filter((d) => {
+        const text = searchText(d);
+        return terms.every((term) => text.includes(term));
+      })
       .sort((a, b) =>
         Number(isFavorite(b)) - Number(isFavorite(a)) ||
         (rating(b) ?? 2.5) - (rating(a) ?? 2.5) ||
         a.name.localeCompare(b.name));
+    count.textContent = `${list.length} ${list.length === 1 ? "dish" : "dishes"}`;
     if (!list.length) {
       grid.append(h("div.empty-state",
         h("div.huge-emoji", "🍽️"),
         h("p", state.dishes.size ? "No dishes here." : "Our menu is empty. Let's add a dish!"),
       ));
     }
-    for (const d of list) grid.append(dishTile(d, { onclick: () => go(`#/dish/${d.id}`) }));
+    for (const d of list) grid.append(menuTile(d));
   };
   draw();
 
@@ -110,19 +195,14 @@ export function viewMenu({ params }) {
       h("button.btn.primary", { onclick: () => go("#/add") }, "➕ Add"),
     ),
     h("div.menu-tools",
-      h("button.btn.soft.fridge-btn", { onclick: () => go("#/fridge") }, "🧊 What can we make with what we have?"),
-      h("button.btn.soft.keep-btn", { onclick: () => go("#/keep") }, "📚 How long does food last?"),
-      h("button.btn.soft.book-btn", { onclick: () => go("#/cookbook") }, "📖 Our cookbook (print or PDF)"),
+      h("button.btn.soft.fridge-btn", { onclick: () => go("#/fridge") }, "🧊 Fridge"),
+      h("button.btn.soft.keep-btn", { onclick: () => go("#/keep") }, "📚 Storage"),
+      h("button.btn.soft.book-btn", { onclick: () => go("#/cookbook") }, "📖 Cookbook"),
     ),
+    search,
     filters,
     kindsBox,
-    h("input.search", {
-      type: "search",
-      value: query,
-      placeholder: "🔍 Search",
-      "aria-label": "Search the menu",
-      oninput: (e) => { query = e.target.value; draw(); },
-    }),
+    h("div.menu-summary", count, quick, reset),
     grid,
   );
 }

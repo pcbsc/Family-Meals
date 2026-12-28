@@ -743,9 +743,9 @@ await check("double-tapping Save adds the dish only once", async () => {
   await page.locator(".dish-title", { hasText: "Double Tap Soup" }).waitFor();
   await page.waitForTimeout(300);
   await page.goto(BASE + "#/menu");
-  await page.getByPlaceholder("🔍 Search").fill("Double Tap");
+  await page.getByLabel("Search the menu").fill("Double Tap");
   assert.equal(await page.locator(".tile", { hasText: "Double Tap Soup" }).count(), 1);
-  await page.getByPlaceholder("🔍 Search").fill("");
+  await page.getByLabel("Search the menu").fill("");
 });
 
 await check("a half-typed recipe survives switching tabs", async () => {
@@ -763,7 +763,7 @@ await check("a half-typed recipe survives switching tabs", async () => {
 
 await check("what can we make: tap what we have, see what's ready and what's nearly there", async () => {
   await page.goto(BASE + "#/menu");
-  await page.getByText("What can we make with what we have?").click();
+  await page.getByText("🧊 Fridge").click();
   await page.getByText("Tell us what's in the fridge").waitFor();
   await page.getByRole("button", { name: "🥚 eggs" }).click();
   await page.getByRole("button", { name: "🍅 tomatoes" }).click();
@@ -826,7 +826,7 @@ await check("a backup file holds everything except the key", async () => {
 
 await check("a damaged backup file is refused and nothing is lost", async () => {
   await page.goto(BASE + "#/menu");
-  await page.getByPlaceholder("🔍 Search").fill("");
+  await page.getByLabel("Search the menu").fill("");
   await page.locator(".tile").first().waitFor();
   const before = await page.locator(".tile").count();
   const data = JSON.parse(readFileSync(backupPath, "utf8"));
@@ -1210,7 +1210,7 @@ await check("what we have: each food keeps as long as the storage guide says, th
 
 await check("the storage guide: find a food, the safety rules, and the kids' quiz", async () => {
   await page.goto(BASE + "#/menu");
-  await page.getByRole("button", { name: "📚 How long does food last?" }).click();
+  await page.getByRole("button", { name: "📚 Storage" }).click();
   await page.locator(".keep-row").nth(50).waitFor();
   assert.ok(await page.locator(".keep-row").count() >= 100);
   await page.locator(".keep-rules summary").click();
@@ -1238,7 +1238,7 @@ await check("the storage guide: find a food, the safety rules, and the kids' qui
 
 await check("the cookbook has every dish by meal, with contents, and prints", async () => {
   await page.goto(BASE + "#/menu");
-  await page.getByText("📖 Our cookbook").click();
+  await page.getByText("📖 Cookbook").click();
   await page.locator(".book-cover h1", { hasText: "Our Family Cookbook" }).waitFor();
   const dishes = await page.evaluate(() => new Promise((resolve) => {
     const req = indexedDB.open("family-menu");

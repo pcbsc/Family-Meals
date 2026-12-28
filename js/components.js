@@ -188,7 +188,7 @@ export function familyFaces(dish) {
  * Sheet for choosing dishes. multi=true lets kids' choices pick 2-3.
  * onPick(ids) runs after the sheet closes.
  */
-export function pickDishes({ meal, multi = false, title = "Pick a dish", max = 3, onPick }) {
+export function pickDishes({ meal, suggestedId, multi = false, title = "Pick a dish", max = 3, onPick }) {
   let filter = meal ? "meal" : "all";
   let query = "";
   const picked = [];
@@ -221,7 +221,7 @@ export function pickDishes({ meal, multi = false, title = "Pick a dish", max = 3
       const list = dishList()
         .filter(fits)
         .filter((d) => !q || d.name.toLowerCase().includes(q) || (d.nameKo || "").includes(q))
-        .sort((a, b) => Number(isFavorite(b)) - Number(isFavorite(a)) || a.name.localeCompare(b.name));
+        .sort((a, b) => Number(b.id === suggestedId) - Number(a.id === suggestedId) || Number(isFavorite(b)) - Number(isFavorite(a)) || a.name.localeCompare(b.name));
       if (!list.length) grid.append(h("p.muted.center.pad", "No dishes here yet."));
       for (const d of list) {
         grid.append(dishTile(d, {
