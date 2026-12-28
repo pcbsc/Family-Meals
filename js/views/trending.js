@@ -1,7 +1,7 @@
 // Public recipe data only. The feed is separate from the family's private database.
 import { h, once } from "../ui.js";
 import { blankDish, dishList, foodWarnings, go, saveDish } from "../store.js";
-import { backHeader } from "../components.js";
+import { backHeader, dishArt } from "../components.js";
 
 import { validFeed } from "../trend-schema.js";
 
@@ -15,12 +15,13 @@ function trendCard(r) {
     const dish = find() || await saveDish({
       ...blankDish(), name: r.name, emoji: r.emoji, servings: r.servings, meals: [r.meal], spicy: r.spicy,
       prepMinutes: r.prep, cookMinutes: r.minutes - r.prep, ingredients: r.ingredients, steps: r.steps,
-      sourceName: r.by + " (family adaptation)", sourceUrl: r.url,
+      sourceName: r.by + " (family adaptation)", sourceUrl: r.url, imageUrl: r.imageUrl || "",
     });
     go(`#/dish/${dish.id}`);
   });
   return h("article.card.trend",
-    h("div.row", h("span.discover-emoji", r.emoji), h("div.grow",
+    dishArt({ sourceUrl: r.url, emoji: r.emoji, name: r.name, imageUrl: r.imageUrl }, { className: "art-trend" }),
+    h("div.row", h("div.grow",
       h("span.trend-tag", r.platform), h("h2", r.name), h("span.muted.small", `${r.minutes} min · Serves ${r.servings}`))),
     h("p", r.trend, " ", h("a", { href: r.evidence, target: "_blank", rel: "noopener noreferrer" }, "Trend source")),
     h("p.trend-review", "💬 ", r.review),

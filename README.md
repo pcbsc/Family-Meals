@@ -35,6 +35,12 @@ plus a weekly meal plan and a shopping list that makes itself. Simple enough for
   (🇰🇷 Korean, 🇺🇸 American, 🇮🇹 Italian, 🇲🇽 Mexican, 🇨🇳 Chinese, 🇯🇵 Japanese, 🇮🇳 Indian,
   🇹🇭 Thai, 🫒 Mediterranean). Each dish has servings you can change (the ingredients
   rescale), steps, tips, food photos, hearts and everyone's faces.
+  Starter dishes show real food previews from external recipe publishers. Tap the photo
+  credit for the original page. “Similar dish” marks a representative version. Check the
+  ingredients in Family Menu for your version. Your own photos and custom image links take
+  priority. External photos load on demand without a referrer and need a connection the
+  first time. The browser caches recent images and shows the dish emoji when unavailable.
+  The photo index is separate from the family's saved recipes and backups.
   **👩‍🍳 Cook together** shows one big step at a time with the amounts that step uses, a
   **🧒 Your job** for the kids (rinse, crack eggs, snip green onions, roll kimbap, fill mandu,
   sprinkle, be the timer captain…), a grown-up badge only for knives, the stove and the oven,

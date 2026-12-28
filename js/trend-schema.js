@@ -13,7 +13,7 @@ export function validFeed(feed) {
   return !!feed && typeof feed.updated === "string" && /^\d{4}-\d\d-\d\d$/.test(feed.updated) &&
     Number.isFinite(Date.parse(feed.updated)) && Array.isArray(feed.items) && number(feed.items.length, 1, 12) &&
     feed.items.every((r) => r && text(r.name, 90) && text(r.by, 80) && text(r.platform, 40) && text(r.emoji, 16) &&
-      webLink(r.url) && webLink(r.evidence) && text(r.trend, 250) && text(r.review, 250) &&
+      webLink(r.url) && webLink(r.evidence) && (r.imageUrl === undefined || webLink(r.imageUrl)) && text(r.trend, 250) && text(r.review, 250) &&
       number(r.servings, 1, 16) && number(r.minutes, 1, 600) && number(r.prep, 0, r.minutes) &&
       number(r.spicy, 0, 2) && ["breakfast","lunch","dinner","snack"].includes(r.meal) &&
       lines(r.ingredients) && lines(r.steps)) &&

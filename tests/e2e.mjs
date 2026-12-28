@@ -77,6 +77,10 @@ const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 const fakePlayer = (route) => route.fulfill({ status: 200, headers: { "content-type": "text/html" }, body: "<!doctype html><p>fake player</p>" });
 
 async function setupRoutes(context) {
+  // External food photos stay out of the automated browser suite.
+  await context.route(/^https:\/\//, (route) => route.request().resourceType() === "image"
+    ? route.fulfill({ status: 200, headers: { "content-type": "image/png" }, body: PIXEL })
+    : route.fallback());
   await context.route("https://www.tiktok.com/player/**", fakePlayer);
   await context.route("https://www.youtube-nocookie.com/**", fakePlayer);
   await context.route("https://www.instagram.com/**/embed/", fakePlayer);

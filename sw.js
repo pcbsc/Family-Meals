@@ -1,7 +1,7 @@
 // Service worker: keeps the app working without internet, and receives
 // recipes shared from other apps (Android's Share menu → Family Menu).
 // Bump VERSION when the list of app files changes.
-const VERSION = "v16";
+const VERSION = "v17";
 const APP_CACHE = `family-menu-app-${VERSION}`;
 const IMAGE_CACHE = "family-menu-images";
 
@@ -16,6 +16,7 @@ const APP_FILES = [
   "./js/store.js",
   "./js/components.js",
   "./js/recipe.js",
+  "./js/recipe-photos.js",
   "./js/planner.js",
   "./js/seed.js",
   "./js/seed-reviewed.js",
@@ -179,7 +180,17 @@ async function cacheFirstImage(request) {
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok || response.type === "opaque") cache.put(request, response.clone());
+  // Browser quota estimates can count a small opaque cross-origin response
+  // as several MB. Bound this preview cache independently of family photos.
+  if (response.ok || response.type === "opaque") {
+    try {
+      await cache.put(request, response.clone());
+      const keys = await cache.keys();
+      if (keys.length > 24) await Promise.all(keys.slice(0, -24).map((k) => cache.delete(k)));
+    } catch {
+      // The network photo still works if the cache is full.
+    }
+  }
   return response;
 }
 

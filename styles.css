@@ -1507,3 +1507,23 @@ section.card.leftover-note { background: var(--green-soft); box-shadow: none; }
 .sync-guide summary { cursor: pointer; font-weight: 800; padding: 5px 0; }
 .sync-guide .stack { margin-top: 12px; }
 .sync-guide textarea { font: 13px/1.4 monospace; }
+
+/* Published recipe previews and family photos share the same crop. */
+.art img { opacity: 0; }
+.art.has-photo img { opacity: 1; }
+.hero:has(.has-photo, .hero-slide img) .hero-mascot { display: none; }
+.photo-credit {
+  position: absolute; top: max(20px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  padding: 8px 10px; width: max-content; max-width: calc(100% - 148px);
+  overflow-wrap: anywhere; text-align: center; line-height: 1.3; border-radius: 18px;
+  background: rgba(28, 17, 11, .78); color: white; font-size: 13px; font-weight: 800;
+  text-decoration: none;
+}
+.photo-credit:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.art-trend { aspect-ratio: 16 / 9; border-radius: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .art img { transition: opacity .15s ease-out; }
+}
+
+.dish > .top.sub { pointer-events: none; }
+.dish > .top.sub button { pointer-events: auto; }

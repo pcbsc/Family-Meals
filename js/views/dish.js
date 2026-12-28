@@ -10,6 +10,7 @@ import {
   isChiliLine, haveCovers, normalizeItemName, kidJob, needsGrownUp, ingredientsInStep,
 } from "../recipe.js";
 import { dateKey } from "../planner.js";
+import { recipePreview } from "../recipe-photos.js";
 import { videoInfo } from "../video.js";
 import { leftoversFor, rangeText } from "../storage.js";
 import {
@@ -101,7 +102,7 @@ function sourceLine(dish) {
 // ---------- Video ----------
 
 /** The player: a poster to tap, then the site's own player. autoload skips the poster. */
-function videoBox(info, name, { autoload = false, key = "" } = {}) {
+function videoBox(info, name, { autoload = false, key = "", photo = "" } = {}) {
   const box = h(`div.video.${info.site}${info.tall ? ".tall" : ""}`, key ? { dataset: { key } } : {});
   const play = (fromTap) => {
     if (!navigator.onLine) return toast("Videos need the internet.", { emoji: "📶" });
@@ -120,7 +121,13 @@ function videoBox(info, name, { autoload = false, key = "" } = {}) {
   if (autoload && navigator.onLine) play(true);
   else {
     box.append(h("button.video-poster", { type: "button", "aria-label": `Play the video on ${info.siteName}`, onclick: () => play(true) },
-      info.thumbUrl ? h("img", { src: info.thumbUrl, alt: "", loading: "lazy" }) : null,
+      info.thumbUrl || photo ? h("img", {
+        src: info.thumbUrl || photo, alt: "", loading: "lazy", referrerpolicy: "no-referrer",
+        onerror: ({ currentTarget: img }) => {
+          if (photo && img.getAttribute("src") !== photo) img.src = photo;
+          else img.remove();
+        },
+      }) : null,
       h("span.video-play", "▶"),
       h("span.video-site", info.siteName),
     ));
@@ -142,7 +149,7 @@ function videoCard(dish) {
       h("button.btn.ghost.small", { "aria-label": "Change the video", onclick: () => videoSheet(dish) }, "Change"),
     ),
     info.embedUrl
-      ? videoBox(info, dish.name, { key: `${dish.id} ${info.watchUrl}` })
+      ? videoBox(info, dish.name, { photo: recipePreview(dish)?.src, key: `${dish.id} ${info.watchUrl}` })
       : h("button.btn.soft.big.wide", { onclick: () => openVideo(info) }, `▶ Watch on ${info.siteName}`),
     h("p.muted.small.video-from", info.by ? `${info.by} on ${info.siteName} · ` : "", outside),
     // Starter recipes and videos Claude found are someone else's version of the dish.

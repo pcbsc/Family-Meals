@@ -1,6 +1,7 @@
 // Pieces used on several screens: dish pictures and tiles, the dish picker,
 // rating faces, the "I want…" wish flow, plan-it, and the Claude progress view.
 import { h, openSheet, toast, confetti, colorFor, clearChildren, prettyDate, grownUpCheck, once } from "./ui.js";
+import { recipePreview } from "./recipe-photos.js";
 import { MEALS, FACES } from "./seed.js";
 import { dateKey, addDays, isFavorite } from "./planner.js";
 import { foodsIn } from "./recipe.js";
@@ -19,24 +20,42 @@ export function faceFor(score) {
   return FACES.reduce((best, f) => (Math.abs(f.score - score) < Math.abs(best.score - score) ? f : best));
 }
 
-/** The dish's photo, its web image, or a big emoji on a soft color. */
+/** Family photos and custom links take priority over publisher previews. */
 export function dishArt(dish, { kind = "thumb", className = "" } = {}) {
   const box = h(`div.art${className ? "." + className : ""}`, { style: { background: colorFor(dish?.name) } });
   const emoji = h("span.art-emoji", { "aria-hidden": "true" }, dish?.emoji || "🍽️");
   box.append(emoji);
-  const photoId = dish?.photoIds?.[0];
-  const showImg = (src) => {
-    const img = h("img", { alt: "", loading: "lazy", decoding: "async" });
+  const preview = recipePreview(dish);
+  const show = (src, fallback) => {
+    if (!src) return fallback?.();
+    const img = h("img", {
+      alt: "", loading: kind === "full" ? "eager" : "lazy", decoding: "async",
+      "referrerpolicy": "no-referrer",
+    });
     img.onload = () => {
       emoji.remove();
       box.classList.add("has-photo");
+      if (className === "art-hero" && src === preview?.src) {
+        const site = new URL(preview.url).hostname.replace(/^www\./, "");
+        box.append(h("a.photo-credit", {
+          href: preview.url, target: "_blank", rel: "noopener noreferrer",
+          "aria-label": `View the photo recipe at ${site}`,
+        }, preview.similar ? "Similar dish · " : "Photo · ", site));
+      }
     };
-    img.onerror = () => img.remove();
+    img.onerror = () => {
+      img.remove();
+      fallback?.();
+    };
+    // Keep video, selection and allergy badges in front of the image.
+    box.prepend(img);
     img.src = src;
-    box.append(img);
   };
-  if (photoId) photoUrl(photoId, kind).then((u) => u && showImg(u));
-  else if (dish?.imageUrl) showImg(dish.imageUrl);
+  const defaults = () => show(preview?.src);
+  const web = () => show(dish?.imageUrl, dish?.imageUrl === preview?.src ? null : defaults);
+  const id = dish?.photoIds?.[0];
+  if (id) photoUrl(id, kind).then((url) => show(url, web), web);
+  else web();
   return box;
 }
 
