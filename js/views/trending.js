@@ -19,7 +19,7 @@ export function pickCard(r) {
     const dish = find() || await saveDish({
       ...blankDish(), name: r.name, emoji: r.emoji, servings: r.servings, meals: [r.meal], spicy: r.spicy,
       prepMinutes: r.prep, cookMinutes: r.minutes - r.prep, ingredients: r.ingredients, steps: r.steps,
-      sourceName: r.by + " (family adaptation)", sourceUrl: r.url, imageUrl,
+      sourceName: r.publisherMethod ? r.by : r.by + " (family adaptation)", sourceUrl: r.url, imageUrl,
       ...(r.cuisine ? { cuisine: r.cuisine } : {}),
     });
     go(`#/dish/${dish.id}`);
@@ -31,9 +31,9 @@ export function pickCard(r) {
     r.trend && r.evidence ? h("p", r.trend, " ", h("a", { href: r.evidence, target: "_blank", rel: "noopener noreferrer" }, "Trend source")) : null,
     h("p.trend-review", "💬 ", r.review),
     warning.length ? h("strong", "⚠️ Check allergies: " + warning.map((a) => a.who + " (" + a.food + ")").join(", ")) : null,
-    h("details", h("summary", "See family recipe"),
-      h("ul", r.ingredients.map((s) => h("li", s))), h("ol", r.steps.map((s) => h("li", s)))),
-    h("div.row.wrap", h("a.grow", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, r.by),
+    h("details", h("summary", r.publisherMethod ? "See ingredients" : "See family recipe"),
+      h("ul", r.ingredients.map((s) => h("li", s))), r.publisherMethod ? h("p.muted.small", "Ingredients save offline. Open the publisher’s recipe online for cooking steps.") : h("ol", r.steps.map((s) => h("li", s)))),
+    h("div.row.wrap", h("a.grow", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, r.publisherMethod ? "Recipe at " + r.by + " ↗" : r.by),
       h("button.btn.primary", { onclick: save }, find() ? "Open in Menu" : "Save to Menu")));
 }
 
@@ -84,5 +84,5 @@ export function viewTrending({ setCleanup }) {
   const timer = setInterval(onShow, 3600000);
   setCleanup(() => { closed = true; controller?.abort(); clearInterval(timer); document.removeEventListener("visibilitychange", onShow); });
   return h("div.screen.trending", backHeader("🔥 Trending", { back: "#/menu", right: refresh }),
-    status, h("p", "Weekly picks from social media. Reviews refer to the originals. Our family versions are ready to save."), list);
+    status, h("p", "Weekly picks from social media. Reviews refer to the original recipes."), list);
 }

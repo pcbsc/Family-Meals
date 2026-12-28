@@ -1,4 +1,4 @@
-# Builds the Android app on GitHub's computers every time main changes, and puts
+# Builds the Android app on GitHub's computers when app files change on main, and puts
 # the newest one at the same link every time:
 # https://github.com/pcbsc/Family-Meals/releases/download/app-latest/family-menu.apk
 name: Android app
@@ -6,6 +6,16 @@ name: Android app
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/workflows/menu-bots.yml'
+      - 'tools/menu_publish.py'
+      - 'tools/review.py'
+      - 'tools/scout.py'
+      - 'tools/check-photos.py'
+      - 'tools/edition.sh'
+      - 'tools/adaptations.json'
+      - 'tools/feeds.mjs'
+      - 'tests/test_publisher.py'
   workflow_dispatch:
 
 permissions:

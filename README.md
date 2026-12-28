@@ -4,19 +4,25 @@
 
 Moving from the Android app? Keep it installed. In the old app, open **Today → Settings → Save backup file**. Open the web shortcut, select **Restore from file** on the welcome screen, and choose that private JSON file. Check Favorites and Week. If you already set up the web app, the same restore button is in Settings. Restoring replaces existing browser data. The two copies use separate storage. Keep using the same browser profile and keep your backup. The Claude key is excluded.
 
-**[Menu → New](https://pcbsc.github.io/Family-Meals/#/menu?new=1)** shows weekly picks above the 13 newest starter recipes. Tap **See family recipe** to read a pick or **Save to Menu** to keep your own copy. Tap **Refresh** for an immediate check. The web app also checks at startup, when back online, and every six hours while in use. **Today → Trending** checks for social food trends when opened. Reader feedback refers to the linked originals. Recipes are family adaptations.
+**[Menu → New](https://pcbsc.github.io/Family-Meals/#/menu?new=1)** shows weekly picks above the 13 newest starter recipes. Tap **See family recipe** for a family adaptation. Publisher cards offer **See ingredients** and a link to the full online recipe. Tap **Save to Menu** to keep a pick. Tap **Refresh** for an immediate check. The web app also checks at startup, when back online, and every six hours while in use. **Today → Trending** checks for social food trends when opened. Reader feedback refers to the linked originals. Recipes are family adaptations.
 
 ### Automatic updates
 
-[Family Menu checks](https://github.com/pcbsc/Family-Meals/actions/workflows/menu-bots.yml) runs on GitHub Actions and keeps a visible history. The Monday and Friday searches find public leads from recipe publishers. The Tuesday audit checks photo links and retries failures. An individual warning means a link needs another check. Publishers can block automated requests even when the picture loads on a phone. Select **Run workflow** on **main** to repeat all three checks.
+[Family Menu publishing](https://github.com/pcbsc/Family-Meals/actions/workflows/menu-bots.yml) runs entirely on standard GitHub-hosted Linux runners in this public repository. It uses the built-in temporary GitHub token and public publisher metadata. It needs no AI account, API key, paid service or always-on phone. It skips private repositories. GitHub can pause scheduled workflows on public repositories after 60 days without repository activity.
 
-The GitHub jobs have read-only access. Three separate scheduled ChatGPT tasks review the results, look for additional sources, and use the connected GitHub account to publish only verified changes to the public `recipe-trends` branch. When no candidate qualifies the existing edition stays in place. Each task can research directly if GitHub Actions is delayed. The tasks run outside the app and require continued access to GitHub. Times below are Pacific.
+| Pacific day | UTC schedule | Task |
+| --- | --- | --- |
+| Monday | Monday 12:37 | Review recent recipes and publish up to three additions to Menu → New. |
+| Tuesday | Tuesday 12:37 | Retry photo failures, repair confirmed missing images and look for exact matches. |
+| Friday evening | Saturday 02:37 | Check for social food trends from the last 30 days. |
 
-- Monday at 7 AM, the recipe scout looks for up to three additions to `weekly.json`, prioritizing Korean and fusion cooking with firsthand reviews. The feed holds up to 12 picks.
-- Tuesday at 7 AM, the photo check looks for broken links and better matches for similar dishes. Corrections go in `photos.json`. Run `python3 tools/check-photos.py` for a read-only link check. Use `--local` for bundled feeds. Review the dish and attribution before replacing a photo.
-- Friday evening, the trending task researches public social recipes for `trending.json`. These picks reflect evidence from published sources and reader feedback.
+Open the workflow and select **Run workflow** on **main** for an extra check. Choose all, weekly, photos or trending. A repeat run will not rotate the same recipe feed twice in one UTC calendar week. The weekly list holds 12 recipes and Trending holds six. A skipped edition keeps the previous feed and date. The run summary lists changed files and the verified commit. A warning in the log can mean a publisher blocked a photo check. The job fails on widespread outages, invalid feeds or conflicting writes.
 
-The app validates each feed and keeps a local copy for offline use. Files on `main` supply the initial offline editions. These checks send no family records, require no Firebase setup, and do not overwrite saved dishes, favorites or personal photos. Public previews load from the credited publishers and may require an internet connection.
+The review uses rules. It requires a rating of at least 4.5 out of 5 from at least five ratings, positive firsthand language in a high-rated review, no flagged critical feedback in the available structured reviews, a measured ingredient list, timing, servings and a working recipe image from the publisher. Trend candidates also need dated social evidence in the recipe metadata. This checks a subset of published reviews. It cannot verify a person's identity, taste the dish, visually inspect an image or independently measure social reach. Photos are linked from the source. A blocked or timed-out photo alone never triggers replacement.
+
+New publisher recipes save the ingredient list for shopping and link to the original instructions online. Family adaptations in `tools/adaptations.json` can also include offline cooking steps. Both go through the same review. Feed requests send no favorites, photos from the family, meal plans or shopping data. Only the public catalogs change.
+
+The workflow reads the current data branch without executing code from it, validates the result with the app's JavaScript schema and publishes a single fast-forward commit to `recipe-trends`. Changes are limited to `weekly.json`, `trending.json`, `photos.json` and the public duplicate history `menu-history.json`. Bundled copies on main provide the initial offline edition. The separate `menu-bot-tests` branch can only publish to `recipe-trends-test` through this workflow. Run `python3 -m unittest discover -s tests -p 'test_publisher.py' -b`, `npm test` and `python3 tools/check-photos.py` locally for checks.
 
 Our family's own digital menu: every dish we love, with recipes, photos and ratings,
 plus a weekly meal plan and a shopping list that makes itself. Simple enough for a
