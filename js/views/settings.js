@@ -7,7 +7,7 @@ import { SPICE_LEVELS } from "../recipe.js";
 import { state, saveSettings, addStarterDishes, addNewStarters, loadAll, go, refresh, db, cookPrefs } from "../store.js";
 import { grownUp, backHeader, stepper, chip, icon } from "../components.js";
 import { shareConfig, validSetup, newFamilyId, joinLink, parseJoin, startList, readList, forgetToken } from "../share.js";
-import { pairPhones, paired, invite, readInvite, watchPair, reconnect, disconnectPair } from "../pair.js";
+import { switchMode, onlineSync, pairPhones, paired, invite, readInvite, watchPair, reconnect, disconnectPair } from "../pair.js";
 import { startHome, joinHome, syncNow, homeStatus, onHomeStatus } from "../home.js";
 
 /** Healthy swaps, spice level and units: the same switches as on every recipe. */
@@ -300,15 +300,17 @@ export function viewJoin({ params }) {
   return h("div.screen.join", body);
 }
 
+const relayNote = () => h("p.muted.small", "Online sync stores encrypted updates on public Nostr relays. Anyone can copy the encrypted data. Only people with your private link can read and change it. Keep the link private.");
 const privacy = () => h("details",
   h("summary", "What gets shared?"),
   h("p.muted", "Favorites, meal plans, shopping lists, foods marked as already at home and the recipe details needed for those items. Photos, profiles, personal notes, ratings, PINs and API keys stay on this device."),
-  h("p.muted", "PeerJS and Google STUN help the phones find each other and can see network addresses. Food data travels directly between phones, encrypted. Anyone with the link can join and edit. Keep it private."));
+  h("p.muted", "Online sync uses relay.primal.net and relay.nostr.com. Relays see connection addresses, timing, size and a random public ID. Updates request expiry after 30 days, but copies may persist or disappear sooner. Use backups."),
+  h("p.muted", "Direct sync uses PeerJS and Google STUN for discovery. Both apps must be open. Your food data goes directly between phones."));
 function directCard(setCleanup) {
   const line = h("p.home-status", { role: "status" });
   const note = h("p.muted.small", { role: "status" });
-  const heading = h("h2", "📱 Phone to phone");
-  const description = h("p", "Share favorites, meal plans and shopping lists for free. Open Family Menu on both phones to sync automatically.");
+  const heading = h("h2", paired() ? onlineSync() ? "☁️ Online sync" : "📱 Direct sync" : "Sync on your own schedule");
+  const description = h("p", "Share favorites, meal plans and shopping lists for free. Online sync picks up changes even when you open the app at different times.");
   if (paired()) {
     setCleanup(watchPair(value => { if (line.textContent !== value) line.textContent = value; }));
     const link = invite();
@@ -322,17 +324,27 @@ function directCard(setCleanup) {
       }
     };
     return h("section.card.stack", heading, line,
+      onlineSync() ? h("p", "Each phone checks for changes when you open the app. Wait for “Saved online” before closing after an edit. Both phones need online sync turned on.") : [
+        h("p", "Sync at different times with your existing link. Turn on online sync once on each phone."),
+        relayNote(),
+        h("button.btn.primary.wide", { onclick: once(async () => { await switchMode(true); refresh(); }) }, "Turn on online sync"),
+      ],
       link ? [
         h("p", "Send this link privately. On the second phone, open it in the browser you use for Family Menu and tap Join this phone."),
         h("button.btn.primary.wide", { onclick: send }, navigator.share ? "Send private link" : "Copy private link"),
         h("input.text", { value: link, readOnly: true, "aria-label": "Private pairing link", onfocus: e => e.target.select() }),
         note,
       ] : null,
-      h("p.muted", "Changes stay on this phone while you’re apart. They sync next time both apps are open and connected. If needed, try the same Wi-Fi and close duplicate tabs."),
+      onlineSync() ? relayNote() : h("p.muted", "Changes stay on this phone while you’re apart. They sync next time both apps are open and connected. If needed, try the same Wi-Fi and close duplicate tabs."),
       privacy(),
-      h("button.btn.soft.wide", { onclick: reconnect }, "Reconnect now"),
+      h("button.btn.soft.wide", { onclick: reconnect }, onlineSync() ? "Sync now" : "Reconnect now"),
+      onlineSync() ? h("button.btn.ghost.wide", { onclick: once(async () => {
+        if (!(await confirmSheet("Switch both phones separately. This stops new online uploads here. Existing encrypted copies can remain on relays.", { yes: "Use direct sync" }))) return;
+        await switchMode(false);
+        refresh();
+      }) }, "Switch to direct sync") : null,
       h("button.btn.ghost.wide", { onclick: async () => {
-        if (!(await confirmSheet("Stop syncing on this phone? Saved meals and lists stay here. Disconnect both phones to retire this link.", { yes: "Disconnect" }))) return;
+        if (!(await confirmSheet("Stop syncing on this phone? Saved meals and lists stay here. Disconnect both phones to stop future sharing. Old encrypted copies may remain.", { yes: "Disconnect" }))) return;
         await disconnectPair();
         refresh();
       } }, "Disconnect this phone"));
@@ -341,21 +353,28 @@ function directCard(setCleanup) {
   return h("section.card.stack", heading, description,
     h("p.muted", "No account or Firebase setup. Your favorites combine. For a meal already planned on both phones, the inviting phone’s choice wins."),
     h("p.muted.small", "Moving from Android? Restore your backup before pairing. Only send your link to someone you trust."),
-    privacy(),
+    relayNote(), privacy(),
     h("button.btn.primary.wide", { onclick: once(async () => {
-      try { await pairPhones(); refresh(); }
+      try { await pairPhones(undefined, true); refresh(); }
       catch (err) { note.textContent = err.message; }
-    }) }, "Create private link"),
+    }) }, "Create online link"),
     h("details", h("summary", "I have a link"),
       h("div.stack", field, h("button.btn.soft.wide", { onclick: () => {
         const secret = readInvite(field.value);
         if (!secret) { note.textContent = "Paste the full Family Menu invite link."; return; }
-        go("#/pair?k=" + secret, { replace: true });
+        go("#/pair?k=" + secret + (field.value.trim().endsWith("&mode=online") ? "&mode=online" : ""), { replace: true });
       } }, "Open invitation"))),
+    h("details", h("summary", "Direct sync only"), h("div.stack",
+      h("p", "No online storage. Both apps must be open together."),
+      h("button.btn.soft.wide", { onclick: once(async () => {
+        try { await pairPhones(); refresh(); }
+        catch (err) { note.textContent = err.message; }
+      }) }, "Create private link"))),
     note);
 }
 
 export function viewPair({ params }) {
+  const online = params.get("mode") === "online";
   const secret = readInvite("#/pair?k=" + (params.get("k") || ""));
   history.replaceState(null, "", "#/pair");
   const note = h("p.muted", { role: "status" });
@@ -368,7 +387,8 @@ export function viewPair({ params }) {
   }) }, "Restore Android backup first");
   return h("div.screen.join", h("div.stack",
     h("div.huge-emoji.center", "📱"), h("h1.center", "Sync with this family?"),
-    h("p", "Only join someone you trust. Both phones can edit favorites, meal plans and shopping lists. Leave both apps open until they connect."),
+    h("p", "Only join someone you trust. Both phones can edit favorites, meal plans and shopping lists."),
+    online ? [h("p", "Online sync checks for changes whenever you open the app. The other phone can be closed."), relayNote()] : h("p", "Direct sync needs both apps open together."),
     h("p.muted", "Your favorites combine. If you both planned the same meal, the inviting phone’s choice wins."),
     privacy(), state.settings.onboarded ? null : restore, note,
     h("button.btn.primary.wide", { onclick: once(async () => {
@@ -379,7 +399,7 @@ export function viewPair({ params }) {
           await addStarterDishes();
           await saveSettings({ onboarded: true, onboardedAt: Date.now(), starterBatch: LATEST_STARTER_BATCH });
         }
-        await pairPhones(secret);
+        await pairPhones(secret, online);
         go("#/settings?sync=1", { replace: true });
       } catch (err) { note.textContent = err.message; }
     }) }, "Join this phone"), cancel));

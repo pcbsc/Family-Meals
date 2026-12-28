@@ -1,7 +1,7 @@
 // Service worker: keeps the app working without internet, and receives
 // recipes shared from other apps (Android's Share menu → Family Menu).
 // Bump VERSION when the list of app files changes.
-const VERSION = "v21";
+const VERSION = "v22";
 const APP_CACHE = `family-menu-app-${VERSION}`;
 const IMAGE_CACHE = "family-menu-images";
 
@@ -25,6 +25,8 @@ const APP_FILES = [
   "./js/share.js",
   "./js/home.js",
   "./js/pair.js",
+  "./js/anytime.js",
+  "./vendor/nostr.mjs",
   "./js/pair-data.js",
   "./vendor/peerjs.mjs",
   "./js/native.js",

@@ -1,4 +1,4 @@
-// A private two-phone link. PeerJS handles discovery and WebRTC negotiation.
+// Direct mode uses a private two-phone link. Optional online mode uses anytime.js. PeerJS handles discovery and WebRTC negotiation.
 // Only opaque IDs reach signaling. Use STUN only, never a TURN data relay.
 import { db, state, refresh } from "./store.js";
 import { capture, cardsFor, merge } from "./pair-data.js";
@@ -8,7 +8,7 @@ const encoder = new TextEncoder();
 const random = n => crypto.getRandomValues(new Uint8Array(n));
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 const listeners = new Set();
-let config, peer, channel, retry, timer, status = "", generation = 0;
+let config, mail, peer, channel, retry, timer, status = "", generation = 0;
 let pending = Promise.resolve();
 const notify = text => { status = text; for (const fn of listeners) fn(text); };
 export function watchPair(fn) {
@@ -17,8 +17,9 @@ export function watchPair(fn) {
   return () => listeners.delete(fn);
 }
 export const paired = () => !!config;
-export const invite = () => config?.role === 1 ? "https://pcbsc.github.io/Family-Meals/#/pair?k=" + config.secret : "";
-export const readInvite = text => text.trim().match(/^(?:https:\/\/pcbsc\.github\.io\/Family-Meals\/)?#\/pair\?k=([a-f0-9]{64})$/)?.[1];
+export const onlineSync = () => !!config?.anytime;
+export const invite = () => config?.role === 1 ? "https://pcbsc.github.io/Family-Meals/#/pair?k=" + config.secret + (onlineSync() ? "&mode=online" : "") : "";
+export const readInvite = text => text.trim().match(/^(?:https:\/\/pcbsc\.github\.io\/Family-Meals\/)?#\/pair\?k=([a-f0-9]{64})(?:&mode=online)?$/)?.[1];
 const save = c => db.put("settings", c, { quiet: true });
 const waiting = "Waiting for the other phone. Keep Family Menu open on both phones.";
 const current = () => document.visibilityState !== "hidden" && navigator.onLine;
@@ -32,6 +33,8 @@ function queue(fn) {
 
 function stop() {
   generation++;
+  mail?.close();
+  mail = null;
   clearTimeout(retry);
   clearTimeout(timer);
   channel = null;
@@ -48,11 +51,24 @@ export async function disconnectPair() {
   notify("");
 }
 
-export async function pairPhones(secret) {
+export async function switchMode(anytime) {
+  const c = config;
+  if (!c) return;
+  stop();
+  await queue(async () => {
+    if (config !== c) return;
+    capture(state, c);
+    c.anytime = anytime;
+    await save(c);
+  });
+  await reconnect();
+}
+
+export async function pairPhones(secret, anytime = false) {
   if (state.settings.share || paired()) throw new Error("Disconnect the current phone link first.");
-  if (!crypto.subtle || !window.RTCPeerConnection) throw new Error("Open Family Menu in Chrome or Safari to connect.");
+  if (!crypto.subtle || (!anytime && !window.RTCPeerConnection)) throw new Error("Open Family Menu in Chrome or Safari to connect.");
   if (secret !== undefined && !/^[a-f0-9]{64}$/.test(secret)) throw new Error("Use a complete, private Family Menu link.");
-  const c = { key: KEY, secret: secret || hex(random(32)), role: secret ? 0 : 1, rows: {} };
+  const c = { key: KEY, anytime, secret: secret || hex(random(32)), role: secret ? 0 : 1, rows: {} };
   capture(state, c, true);
   await save(c);
   config = c;
@@ -64,6 +80,7 @@ async function push(force = false) {
   if (!c) return;
   const changed = capture(state, c);
   if (changed) await save(c);
+  if ((changed || force) && config === c) mail?.schedule();
   if ((changed || force) && channel?.ready && config === c) await channel.snapshot();
 }
 
@@ -71,8 +88,12 @@ export async function startPair() {
   if (!state.settings.share) config = await db.get("settings", KEY);
   db.onChange((name, value) => {
     if (!config || (name === "settings" && value?.key !== "main")) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => queue(() => push()), 180);
+    if (config.anytime) {
+      queue(() => push());
+    } else {
+      clearTimeout(timer);
+      timer = setTimeout(() => queue(() => push()), 180);
+    }
   });
   document.addEventListener("visibilitychange", () => {
     if (!config) return;
@@ -82,7 +103,7 @@ export async function startPair() {
   window.addEventListener("offline", () => { if (config) { stop(); notify("Offline. Changes stay on this phone until you reconnect."); } });
   window.addEventListener("online", () => { if (config) reconnect(); });
   window.addEventListener("pagehide", stop);
-  window.addEventListener("pageshow", () => { if (config && !peer) reconnect(); });
+  window.addEventListener("pageshow", () => { if (config && !peer && !mail) reconnect(); });
   if (config) reconnect();
 }
 
@@ -100,7 +121,7 @@ async function receive(c, msg) {
   c.rows = rows;
   if (location.hash.startsWith("#/shop")) window.dispatchEvent(new Event("paired-shopping"));
   else if (!location.hash.startsWith("#/settings")) refresh();
-  return local;
+  return local || c.anytime;
 }
 
 function attach(conn, key, c, gen) {
@@ -195,7 +216,30 @@ export async function reconnect() {
   stop();
   const gen = generation, c = config;
   if (!c) return;
-  if (!current()) { notify("Open both phones online to sync."); return; }
+  if (!current()) { notify(c.anytime ? "Offline. Updates will send when you reconnect." : "Open both phones online to sync."); return; }
+  if (c.anytime) {
+    notify("Checking for encrypted updates…");
+    const live = () => gen === generation && config === c && c.anytime;
+    try {
+      const { openMail } = await import("./anytime.js");
+      await queue(async () => {
+        if (!live()) return;
+        if (capture(state, c)) await save(c);
+        const transport = await openMail(c, {
+          live, save, notify, queue, apply: receive,
+          snapshot: () => ({ rows: c.rows, cards: cardsFor(state, c.rows), week: state.settings.weekStartsOn }),
+        });
+        if (live()) mail = transport;
+        else transport?.close();
+      });
+    } catch {
+      if (live()) {
+        notify("Saved on this phone • Retrying online automatically");
+        retry = setTimeout(reconnect, 12000);
+      }
+    }
+    return;
+  }
   notify(waiting);
   const again = () => {
     if (gen !== generation) return;

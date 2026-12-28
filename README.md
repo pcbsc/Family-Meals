@@ -90,7 +90,7 @@ plus a weekly meal plan and a shopping list that makes itself. Simple enough for
   broth. Things you type in are sorted into their aisle. Leftover lunches and freezer meals
   aren't shopped for twice.
 - **📱 Sync two phones** combines favorites, meal plans and shopping lists automatically
-  when both apps are open and connected. No signup or Firebase setup is needed. See
+  even if the phones open at different times with online sync. No signup or Firebase setup is needed. See
   [Our home on two phones](#our-home-on-two-phones) below.
 - **📖 Our cookbook** (Menu → Our cookbook): every dish on our menu as a book, by meal, with a
   contents page and each recipe cooked our way. Print it or save it as a PDF to keep or send.
@@ -262,19 +262,44 @@ finished setup. You can also tap **Settings → Sync two phones**.
 and then **Restore from file** in the web version on that same phone. Check Favorites before
 removing anything. A restore replaces that browser's local data and disconnects it from sync.
 
-### Direct sync (default, free, no account)
+### Online sync at different times (optional, free, no account)
 
-1. On one phone choose **Create private link** and send the link privately.
+If you already paired with direct sync, use **Settings → Manage phone sync → Turn on online sync**
+on each phone. Keep your current invite. The update leaves direct-only pairings unchanged until you opt in.
+
+For a new pairing, choose **Create online link** on just one phone. Send it privately to the
+other phone and tap **Join this phone** there, or paste it under **I have a link** in your shortcut.
+Use the same week start on both phones. Each phone keeps a local copy. Edits sync while
+online and the app checks again when it opens or returns to the foreground. The other phone
+can be closed. Wait for **Saved online** after edits. That means a relay accepted the update,
+not that the other phone has already read it. If you closed too quickly or were offline,
+open the editing phone again online so it can finish.
+
+Both modes combine favorites, grocery items, checkmarks, foods already at home and meal slots.
+The app includes recipe details for shared items. On the first merge the inviting phone wins
+ties for a meal slot. Later edits to the same item use the newer timestamp. Keep clocks automatic.
+Family profiles, personal notes, photos, PINs, ratings and API keys stay local.
+
+Online mode uses public Nostr relays at relay.primal.net and relay.nostr.com. Each phone
+publishes a replaceable NIP-78 snapshot (kind 30078). The browser derives separate storage
+encryption and signing keys from a random 256-bit invite secret. It encrypts with AES-GCM
+before upload and verifies the signature and encryption tag on receipt. The invite secret
+is in the URL fragment and is excluded from app backups. Treat the link like a password.
+Anyone with the link can read and edit the shared data. Relays see network addresses, an opaque
+public ID, timing and sizes. Anyone can copy the ciphertext. Events request expiry in 30 days,
+and active phones renew older snapshots on connection. Public relays can lose, retain or
+refuse data. Deletion cannot be guaranteed. Use local backups. No family data is written to GitHub.
+
+To stop new uploads switch both phones to direct sync or disconnect both. If an invite leaks,
+disconnect both and create a new link. Previously uploaded copies could still be read with the old link.
+
+### Direct sync (free, no online storage)
+
+1. On one phone choose **Direct sync only → Create private link** and send the link privately.
 2. On the other phone open it in the browser that holds your favorites and tap **Join this phone**.
    In an existing shortcut or downloaded copy, use **Sync two phones → I have a link** to paste it.
 3. Keep both apps open online until both show **Both phones are up to date**. They reconnect
    automatically on subsequent visits. Close extra copies. Use the same week start on both phones.
-
-The two phones exchange favorites, meal slots, grocery extras, recipe additions, checkmarks and
-foods marked as already at home. Missing recipes come with their shared items. The initial merge
-keeps both sets of favorites and uses the inviting phone's choice for a conflicting meal slot.
-Subsequent changes to the same item use the newer timestamp. Keep phone clocks automatic.
-Photos, personal notes, individual ratings, family profiles, PINs and API keys stay local.
 
 PeerJS Cloud handles discovery and Google STUN helps establish direct WebRTC connections.
 They can see network addresses. The phones encrypt payloads with AES-GCM using a random key
@@ -289,7 +314,7 @@ Until connected, each phone keeps its edits locally.
 
 For existing Firebase users, this option remains under Settings. It uses a separate setup,
 checks for changes about every 20 seconds while visible and checks shopping ticks every six
-seconds while Shop is open. Disconnect direct sync before switching.
+seconds while Shop is open. Disconnect your existing phone link before switching.
 
 The first phone shares its recipes, favorites, photos, meal plans, groceries, wishes, family
 profiles, food notes and preferences. The second phone contributes its own recipes, favorites,

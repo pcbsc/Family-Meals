@@ -17,7 +17,7 @@ import { viewStickers } from "./views/stickers.js";
 import { viewKeep } from "./views/keep.js";
 import { viewCookbook } from "./views/cookbook.js";
 import { startUpdates } from "./updates.js";
-import { startPair } from "./pair.js";
+import { startPair, watchPair, onlineSync } from "./pair.js";
 import { startHomeSync } from "./home.js";
 
 // full: hides the tab bar. still: background refreshes don't redraw it (so
@@ -88,6 +88,13 @@ async function render({ keepScroll = false } = {}) {
   }
   if (token !== renderToken || node == null) return;
 
+  if (onlineSync() && (path === "/week" || path === "/favorites" || path.startsWith("/dish/"))) {
+    const status = h("a.muted.small.center", { href: "#/settings?sync=1", role: "status" });
+    const off = watchPair(line => { if (status.textContent !== line) status.textContent = line; });
+    const previous = cleanup;
+    cleanup = () => { off(); previous?.(); };
+    node.firstElementChild?.after(status);
+  }
   const view = document.getElementById("view");
   // A video that's playing keeps playing when its screen redraws (after a heart or
   // a rating). Chrome can move a live player without reloading it; elsewhere it restarts.
