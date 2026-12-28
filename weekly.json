@@ -1,0 +1,72 @@
+{
+  "updated": "2026-12-28",
+  "items": [
+    {
+      "name": "Crispy Shrimp Dumplings (Saeu Mandu)",
+      "emoji": "🥟",
+      "by": "Korean Bapsang",
+      "url": "https://www.koreanbapsang.com/saewu-mandu-shrimp-dumplings/",
+      "imageUrl": "https://www.koreanbapsang.com/wp-content/uploads/2013/02/DSC6659-2-500x500.jpg",
+      "review": "One reader made these several times for the family. Another liked how quickly they cooked. A third squeezed the cabbage dry to keep the wrappers from getting soggy.",
+      "servings": 4,
+      "minutes": 45,
+      "prep": 27,
+      "spicy": 0,
+      "meal": "dinner",
+      "ingredients": [
+        "2 cups finely shredded green cabbage",
+        "1/4 tsp salt",
+        "10 oz raw shrimp, peeled and deveined",
+        "2 green onions, minced",
+        "1 tsp grated ginger",
+        "1 tsp sesame oil",
+        "1 tsp cornstarch",
+        "24 round dumpling wrappers, 4 inches wide",
+        "1 tbsp vegetable oil",
+        "1/2 cup water for steaming",
+        "1 tbsp reduced-sodium soy sauce",
+        "1 tbsp rice vinegar"
+      ],
+      "steps": [
+        "Toss the cabbage with the salt. Let it sit for 10 minutes. Meanwhile, mix the soy sauce and rice vinegar in a clean dipping bowl and set aside.",
+        "Squeeze the cabbage firmly in a clean kitchen towel. Pat the shrimp dry, chop finely and mix with the cabbage, green onions, ginger, sesame oil and cornstarch.",
+        "Cover unused wrappers with a damp towel. Divide the filling among the wrappers, about a tablespoon each. Moisten the edges, fold in half and pinch tightly to seal. Wash hands and clean surfaces after handling shrimp.",
+        "A grown-up heats half the oil in a large nonstick skillet over medium heat. Brown half the dumplings flat side down for 2 minutes, leaving space between them. Refrigerate the waiting batch.",
+        "Take the skillet off the heat. Shield yourself with the lid and carefully pour half the steaming water down the side. Cover immediately, return to medium heat and steam for 5 minutes.",
+        "Lift the lid away from your face. Cook until the water evaporates and the bottoms crisp. Check the largest dumpling for opaque shrimp and a filling temperature of 165°F. If needed, cover and steam longer.",
+        "Transfer to a clean plate. Repeat with the remaining oil, dumplings and water. Allow the hot centers to cool a little, then serve with the dip."
+      ],
+      "cuisine": "korean"
+    },
+    {
+      "name": "Korean Cream Cheese Garlic Buns",
+      "emoji": "🥖",
+      "by": "Sue Pressey, My Korean Kitchen",
+      "url": "https://mykoreankitchen.com/korean-cream-cheese-garlic-bread/",
+      "imageUrl": "https://mykoreankitchen.com/wp-content/uploads/2024/04/1.-Korean-Cream-Cheese-Garlic-Bread-500x500.jpg",
+      "review": "A reader who made the original as written loved the result. Another was unsure about sweet garlic bread but enjoyed it reheated. This family version goes lighter on sugar.",
+      "servings": 4,
+      "minutes": 30,
+      "prep": 10,
+      "spicy": 0,
+      "meal": "snack",
+      "ingredients": [
+        "4 small round brioche rolls, unsliced",
+        "4 oz cream cheese, softened",
+        "2 tsp sugar",
+        "1 tbsp milk",
+        "2 tbsp unsalted butter",
+        "2 cloves garlic, minced",
+        "1 tsp dried parsley",
+        "1 tbsp grated Parmesan cheese"
+      ],
+      "steps": [
+        "Heat the oven to 350°F (175°C). Line a sheet pan with parchment. Cut three deep lines across the center of each roll like a star. Leave the bottom intact so the six wedges stay together.",
+        "Beat cream cheese with sugar and milk until smooth. Spoon the mixture into a small food bag, snip one corner and squeeze a ribbon of filling into each cut.",
+        "Melt butter over low heat. Stir in garlic for 1 minute, then remove from the heat and add parsley. Brush the tops and seams of the rolls with garlic butter. Sprinkle with Parmesan.",
+        "Bake for 10 to 13 minutes until the edges are crisp and golden. Cool for 5 minutes before pulling apart. Refrigerate leftovers within 2 hours and reheat to 165°F (74°C)."
+      ],
+      "cuisine": "fusion"
+    }
+  ]
+}
