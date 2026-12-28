@@ -1,7 +1,7 @@
 // Menu: every dish the family has, as big picture tiles. Discover: recipes
 // from Seonkyoung Longest and other well-known cooks, added with one tap.
 import { h, clearChildren, toast, openSheet } from "../ui.js";
-import { MEALS, CATEGORIES, CUISINES, DISCOVER, cuisineOf } from "../seed.js";
+import { MEALS, CATEGORIES, CUISINES, DISCOVER, STARTER_DISHES, LATEST_STARTER_BATCH, cuisineOf } from "../seed.js";
 import { isFavorite } from "../planner.js";
 import { state, dishList, rating, go } from "../store.js";
 import { dishTile, backHeader, needKeySheet } from "../components.js";
@@ -9,6 +9,8 @@ import { runImport } from "./add.js";
 
 import { recipeMinutes } from "../recipe.js";
 
+const latest = new Set(STARTER_DISHES.filter((d) => d.batch === LATEST_STARTER_BATCH).map((d) => d.seedKey));
+let lastNew = false;
 let lastQuick = false;
 let lastFilter = "all";
 let lastKind = "all";
@@ -134,9 +136,13 @@ export function viewMenu({ params }) {
   });
   const count = h("strong", { role: "status" });
   const quick = h("button.quick", { onclick: () => { lastQuick = !lastQuick; draw(); } }, "≤ 30 min");
+  const hasNew = dishList().some((d) => latest.has(d.seedKey));
+  if (!hasNew) lastNew = false;
+  const fresh = h("button.fresh", { onclick: () => { lastNew = !lastNew; draw(); } }, "New");
   const reset = h("button.reset-menu", { onclick: () => {
     query = search.value = "";
     filter = "all";
+    lastNew = false;
     lastQuick = false;
     if (kindsBox) kindsBox.firstElementChild.click();
     else draw();
@@ -145,6 +151,7 @@ export function viewMenu({ params }) {
     search.focus({ preventScroll: true });
   } }, "Reset");
   const matches = (d) => {
+    if (lastNew && !latest.has(d.seedKey)) return false;
     if (lastQuick && !(recipeMinutes(d) > 0 && recipeMinutes(d) <= 30)) return false;
     if (kind !== "all" && cuisineOf(d) !== kind) return false;
     if (filter === "fav") return isFavorite(d);
@@ -166,7 +173,8 @@ export function viewMenu({ params }) {
     }
     clearChildren(grid);
     quick.setAttribute("aria-pressed", String(lastQuick));
-    reset.hidden = !query && filter === "all" && kind === "all" && !lastQuick;
+    fresh.setAttribute("aria-pressed", String(lastNew));
+    reset.hidden = !lastNew && !query && filter === "all" && kind === "all" && !lastQuick;
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     const list = dishList()
       .filter(matches)
@@ -192,7 +200,8 @@ export function viewMenu({ params }) {
   return h("div.screen.menu",
     h("header.top",
       h("h1", "📖 Menu"),
-      h("button.btn.primary", { onclick: () => go("#/add") }, "➕ Add"),
+      h("button.btn.soft.small", { onclick: () => go("#/trending") }, "🔥 Trending"),
+      h("button.btn.primary.small", { onclick: () => go("#/add") }, "➕ Add"),
     ),
     h("div.menu-tools",
       h("button.btn.soft.fridge-btn", { onclick: () => go("#/fridge") }, "🧊 Fridge"),
@@ -202,7 +211,7 @@ export function viewMenu({ params }) {
     search,
     filters,
     kindsBox,
-    h("div.menu-summary", count, quick, reset),
+    h("div.menu-summary", count, hasNew ? fresh : null, quick, reset),
     grid,
   );
 }

@@ -352,6 +352,7 @@ export function viewToday() {
     h("nav.today-shortcuts", { "aria-label": "Recipe shortcuts" },
       h("button", { onclick: findRecipe }, h("span", "🔍"), "Find recipe"),
       h("button", { onclick: () => go("#/fridge") }, h("span", "🧊"), "Fridge"),
+      h("button", { onclick: () => go("#/trending") }, h("span", "🔥"), "Trending"),
       h("button", { onclick: () => go("#/add") }, h("span", "➕"), "Add recipe")),
     kidChoices(now),
     lastNight(),

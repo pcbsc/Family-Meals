@@ -237,6 +237,14 @@ await check("first run sets up the family and the starter menu", async () => {
   assert.equal(await page.locator(".tile-video").count(), STARTER_DISHES.filter((d) => d.videoUrl).length);
 });
 
+await check("New shows the latest recipe collection and Reset brings the full menu back", async () => {
+  await page.locator(".menu-summary .fresh").click();
+  const expected = STARTER_DISHES.filter((d) => d.batch === LATEST_STARTER_BATCH).map((d) => d.name);
+  assert.deepEqual((await page.locator(".tile-name").allTextContents()).sort(), expected.sort());
+  await page.locator(".reset-menu").click();
+  assert.equal(await page.locator(".tile").count(), STARTER_DISHES.length);
+});
+
 await check("the menu filters by kind of food", async () => {
   const italian = STARTER_DISHES.filter((d) => d.cuisine === "italian").length;
   await page.locator(".kind", { hasText: "Italian" }).click();

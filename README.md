@@ -1,5 +1,11 @@
 # Family Menu 🍚
 
+[Open Family Menu](https://pcbsc.github.io/Family-Meals/) in Chrome on Android. Tap **⋮ → Add to Home screen** and choose **Install** or **Create shortcut**.
+
+Moving from the Android app? Keep it installed. In the old app, open **Today → Settings → Save backup file**. Open the web shortcut, select **Restore from file** on the welcome screen, and choose that private JSON file. Check Favorites and Week. If you already set up the web app, the same restore button is in Settings. Restoring replaces existing browser data. The two copies use separate storage. Keep using the same browser profile and keep your backup. The Claude key is excluded.
+
+**Menu → New** shows 13 additions, including five Korean fusion recipes. **Today → Trending** checks a public recipe feed when opened. The feed lives in `trending.json` on the `recipe-trends` branch. Weekly research looks for social food trends backed by firsthand feedback. These are curated picks, not live rankings. Reviews refer to the linked originals. Tap **Save to Menu** for an offline family adaptation without an AI key. The app sends no family data with feed requests. When offline it uses the last successful list or the bundled edition.
+
 Our family's own digital menu: every dish we love, with recipes, photos and ratings,
 plus a weekly meal plan and a shopping list that makes itself. Simple enough for a
 7-year-old: big pictures, big buttons, very little reading.
@@ -92,13 +98,13 @@ plus a weekly meal plan and a shopping list that makes itself. Simple enough for
 - **🙋 I want to eat…**: kids make wishes from a dozen big pictures (or say it with 🎤 where
   the browser can listen), and the grown-ups see them when planning.
 
-It starts with 301 family recipes, 148 of them with a cooking video. Most are Korean and
-Korean-American: 109 Korean dishes (bulgogi, japchae, tteokbokki, rosé tteokbokki, dakgangjeong,
+It starts with 314 family recipes, 148 of them with a cooking video. These include Korean and
+Korean-American favorites, with 114 Korean dishes (bulgogi, japchae, tteokbokki, rosé tteokbokki, dakgangjeong,
 budae jjigae, jjimdak, mandu, gyeran jjim, kimbap, sundubu jjigae, cheesy dak galbi, bossam,
-galbitang, jangjorim, egg bread, rice cake skewers, fish cake soup…), 20 Korean fusion favorites
+galbitang, jangjorim, egg bread, rice cake skewers, fish cake soup…), 25 Korean fusion favorites
 (bulgogi tacos, kimchi quesadillas, kimchi mac & cheese, Spam musubi, kimbap bake, kimchi omurice,
 Korean chicken sandwiches, bulgogi cheesesteaks, gochujang wings, gochujang
-salmon…), and 45 spicy dishes for kids who like the heat. Plus 5-minute breakfasts and lunches
+salmon…), and 51 spicy dishes for kids who like the heat. Plus 5-minute breakfasts and lunches
 (bagels and cream cheese, egg and cheese bagels, avocado toast, overnight oats, bagel pizzas, tuna
 sandwiches, sliders, Caesar wraps), 30-minute dinners, and snacks and treats. There are also
 American family dinners (turkey chili, mac & cheese, fish sticks, banana oat muffins…),

@@ -77,8 +77,8 @@ test("a family who has the first starters gets the new ones once", () => {
   assert.ok(six.length >= 25 && six.every((d) => d.batch >= 6));
   const upToSix = new Set(STARTER_DISHES.filter((d) => d.batch <= 6).map((d) => d.seedKey));
   const seven = startersToAdd({ starterBatch: 6, haveSeedKeys: upToSix });
-  assert.equal(seven.length, 100);
-  assert.ok(seven.every((d) => d.batch === 7));
+  assert.equal(seven.filter((d) => d.batch === 7).length, 100);
+  assert.ok(seven.every((d) => d.batch >= 7));
   // Already up to date: nothing.
   assert.equal(startersToAdd({ starterBatch: LATEST_STARTER_BATCH, haveSeedKeys: first }).length, 0);
 });
@@ -134,4 +134,19 @@ test("starter dishes a family has get new videos, but never over their own or on
     { id: "d-mine", name: "Our soup" },
   ]);
   assert.deepEqual(fills, [{ id: "seed-bulgogi", videoUrl: video }]);
+});
+
+test("batch 8 adds reviewed recipes once and leaves old recipes alone", () => {
+  const old = STARTER_DISHES.filter((d) => d.batch < 8);
+  const keys = new Set(old.map((d) => d.seedKey));
+  keys.delete("kimbap");
+  const fresh = startersToAdd({ starterBatch: 7, haveSeedKeys: keys }).filter((d) => d.batch === 8);
+  assert.ok(fresh.length > 0);
+  assert.equal(fresh.length, STARTER_DISHES.filter((d) => d.batch === 8).length);
+  for (const d of fresh) {
+    assert.ok(d.sourceName && d.sourceUrl.startsWith("https://"));
+    assert.ok(!old.some((o) => o.name === d.name || o.seedKey === d.seedKey));
+    keys.add(d.seedKey);
+  }
+  assert.ok(!startersToAdd({ starterBatch: 7, haveSeedKeys: keys }).some((d) => d.batch <= 8));
 });

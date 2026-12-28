@@ -6,10 +6,10 @@
     <title>Family Menu</title>
     <meta name="description" content="Our family's dishes, recipes and weekly meal plan." />
     <meta name="theme-color" content="#FF6B4A" />
-    <!-- Only this app's own code runs; it only talks to itself and Claude. Photos can come from anywhere. -->
+    <!-- Only this app's own code runs; the public recipe feed receives no family data. Photos can come from anywhere. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: data: blob:; connect-src 'self' https://api.anthropic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com data:; frame-src https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com https://player.vimeo.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: data: blob:; connect-src 'self' https://raw.githubusercontent.com/pcbsc/Family-Meals/recipe-trends/trending.json https://api.anthropic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com data:; frame-src https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com https://player.vimeo.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />

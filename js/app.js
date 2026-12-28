@@ -5,6 +5,7 @@ import { state, loadAll, setRedraw, saveSettings, go, addNewStarters } from "./s
 import { askToKeepData, putSharedItem } from "./db.js";
 import { isApp, listenForShares } from "./native.js";
 import { viewToday } from "./views/today.js";
+import { viewTrending } from "./views/trending.js";
 import { viewWeek } from "./views/week.js";
 import { viewMenu, viewFavorites, viewDiscover } from "./views/menu.js";
 import { viewDish, viewCook } from "./views/dish.js";
@@ -24,6 +25,7 @@ const ROUTES = [
   { re: /^\/week$/, view: viewWeek, tab: "week" },
   { re: /^\/menu$/, view: viewMenu, tab: "menu" },
   { re: /^\/favorites$/, view: viewFavorites, tab: "favorites" },
+  { re: /^\/trending$/, view: viewTrending, tab: "menu", still: true },
   { re: /^\/discover$/, view: viewDiscover, tab: "menu" },
   { re: /^\/fridge$/, view: viewFridge, tab: "menu" },
   { re: /^\/dish\/([^/]+)$/, view: viewDish, tab: "menu" },
@@ -157,7 +159,7 @@ async function start() {
   // New starter recipes from an app update go in before the first screen draws.
   const fresh = await addNewStarters().catch((err) => (console.error(err), { added: 0, videos: 0 }));
   render();
-  if (fresh.added) toast(`${fresh.added} new recipes are on the menu, with cooking videos!`, { emoji: "🔥", ms: 5000 });
+  if (fresh.added) toast(`${fresh.added} new recipes are on the menu! Tap New in Menu to see the latest.`, { emoji: "🔥", ms: 5000 });
   else if (fresh.videos) toast(`${fresh.videos} of our dishes now have a cooking video.`, { emoji: "📺", ms: 5000 });
   // The Android app has its files built in; the website keeps working offline through the service worker.
   if (isApp) {

@@ -4,7 +4,7 @@ import { h, toast, confirmSheet, downloadFile, clearChildren, openSheet, confett
 import { dateKey } from "../planner.js";
 import { MEALS, AVATARS, STARTER_DISHES, LATEST_STARTER_BATCH } from "../seed.js";
 import { SPICE_LEVELS } from "../recipe.js";
-import { state, saveSettings, addStarterDishes, loadAll, go, refresh, db, cookPrefs } from "../store.js";
+import { state, saveSettings, addStarterDishes, addNewStarters, loadAll, go, refresh, db, cookPrefs } from "../store.js";
 import { grownUp, backHeader, stepper, chip, icon } from "../components.js";
 import { shareConfig, validSetup, newFamilyId, joinLink, parseJoin, startList, readList, forgetToken } from "../share.js";
 import { startHome, joinHome, syncNow, homeStatus, onHomeStatus } from "../home.js";
@@ -372,11 +372,13 @@ function restoreBackup() {
     try {
       const data = JSON.parse(await file.text());
       const when = data.savedAt ? new Date(data.savedAt).toLocaleString() : "an unknown date";
-      if (!(await confirmSheet(`Replace everything on this device with the backup from ${when}?`, { yes: "Restore", danger: true }))) return;
+      if (!(await confirmSheet(`Replace the recipes and settings in this copy of Family Menu with the backup from ${when}?`, { yes: "Restore", danger: true }))) return;
       await db.importAll(data);
       await loadAll();
+      await addNewStarters();
       toast("Backup restored!", { emoji: "✅" });
-      refresh();
+      if (location.hash === "#/welcome" && state.settings.onboarded) go("#/today", { replace: true });
+      else refresh();
     } catch (err) {
       toast(err.message || "That file couldn't be read.", { emoji: "😕", ms: 5000 });
     }
@@ -535,6 +537,9 @@ export function viewWelcome() {
         h("div.intro-features", [["calendar", "Plan"], ["cart", "Shop"], ["chef-kids", "Cook"]].map(
           ([art, label]) => h("div", icon(art), label))),
         h("button.btn.primary.big.wide", { onclick: stepFamily }, "Let's set up  →"),
+        !state.settings.onboarded && h("div.restore-first",
+          h("button.btn.soft.wide", { onclick: restoreBackup }, "📂 Restore from file"),
+          h("p.muted.small", "Moving from the Android app? Choose the JSON backup you saved in Settings to bring your favorites along.")),
       ),
     );
   };
@@ -573,7 +578,7 @@ export function viewWelcome() {
     body.append(
       h("div.step-note", "2 of 2 · Recipes"),
       h("h1", "Start with some dishes?"),
-      h("p.big-text", `Explore ${STARTER_DISHES.length} recipes from around the world, including ${korean} Korean and Korean-American favorites. Most have cooking videos.`),
+      h("p.big-text", `Explore ${STARTER_DISHES.length} recipes from around the world, including ${korean} Korean and Korean-American favorites. Many have cooking videos.`),
       h("button.btn.primary.big.wide", { onclick: () => finish(true) }, "✅ Yes, add them"),
       h("button.btn.ghost.wide", { onclick: () => finish(false) }, "No thanks, we'll add our own"),
     );
