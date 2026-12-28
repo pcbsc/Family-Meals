@@ -27,6 +27,10 @@ class Publisher(unittest.TestCase):
         self.feed = {k: json.loads((ROOT / (k+'.json')).read_text()) for k in bot.FILES}
         self.history = {'urls': [], 'names': []}
 
+    def test_ingredients_keep_measurements(self):
+        result = card({**ITEM, 'recipeIngredient': ['2 eggs ((beaten))', '1 cup corn (Note 5)', '1 cup flour']}, URL, 'weekly', TODAY, lambda _: True)
+        self.assertEqual(result['ingredients'], ['2 eggs (beaten)', '1 cup corn', '1 cup flour'])
+
     def test_thresholds(self):
         result = card(ITEM, URL, 'weekly', TODAY, lambda _: True)
         self.assertEqual(result['imageUrl'], PHOTO)
@@ -78,10 +82,17 @@ class Publisher(unittest.TestCase):
         self.assertEqual(self.feed['trending']['items'][0]['url'], URL)
         bot.add_recipes('trending',self.feed,self.history,{},TODAY)
         discover.assert_called_once()
-        self.feed['trending'] = orig
+        self.feed['trending'] = copy.deepcopy(orig)
         bot.add_recipes('trending',self.feed,self.history,{},TODAY+dt.timedelta(days=7))
         self.assertEqual(self.feed['trending'],orig)
         self.assertEqual(self.feed['trending']['updated'],orig['updated'])
+
+    def test_new_exact_match_replaces_only_its_approximation(self):
+        url = "https://mykoreankitchen.com/bulgogi-fried-rice/"
+        item = {**ITEM, "name":"Bulgogi Fried Rice"}
+        with patch.dict(bot.audit,check=lambda e: None), patch.object(bot,'discover',return_value=[url]), patch.object(bot,'get_recipe',return_value=item):
+            bot.photo_review(self.feed, {}, TODAY)
+        self.assertEqual(self.feed["photos"]["items"][-1], dict(key="bulgogi-fried-rice", url=url, imageUrl=PHOTO, similar=False))
 
     def test_photo_repair_and_transient_errors(self):
         for error in ('HTTP Error 404: Not Found','HTTP Error 403: Forbidden','timed out'):

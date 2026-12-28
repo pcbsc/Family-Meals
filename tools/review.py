@@ -19,7 +19,7 @@ PUBLISHERS = {
 }
 COOKED = re.compile(r"\b(?:made (?:it|this|these|them|the|for)|we made|i made|i (?:cooked|baked|tried|used)|turned out|worked (?:great|exactly)|will make (?:it |this )?again|my (?:family|kids|husband|wife) loved|i have been making)\b", re.I)
 LIKED = re.compile(r"\b(?:love[d]?|amazing|delicious|fantastic|perfect(?:ly)?|great|wonderful|yummy|excellent|enjoyed|tasty|a hit|outstanding|so good|flavou?rful)\b", re.I)
-NEGATIVE = re.compile(r"\b(?:not (?:very |that |so )?(?:good|great|delicious|tasty|a hit)|too (?:salty|sweet|dry|spicy)|raw (?:inside|in the middle)|undercooked|unsafe|food poisoning|got sick|disappoint\w*|inedible|awful|terrible|didn.t (?:work|like|love)|never again|bland|burnt)\b", re.I)
+NEGATIVE = re.compile(r"\b(?:not (?:very |that |so )?(?:good|great|delicious|tasty|a hit)|too (?:salty|sweet|dry|spicy)|raw (?:inside|in the middle)|undercooked|unsafe|food poisoning|got sick|disappoint\w*|inedible|awful|terrible|(?:didn.t|did not) (?:work|like|love|enjoy)|not delicious|not tasty|never again|bland|burnt)\b", re.I)
 UNTESTED = re.compile(r"\b(?:haven.t|have not|not yet|can't wait|can’t wait|going to try|looks? (?:good|delicious|great)|will try|never made)\b", re.I)
 VIRAL = re.compile(r"\b(?:went viral|gone viral|viral (?:on|tiktok|instagram)|trending on|million (?:views|likes)|all over (?:my |the )?(?:tiktok|instagram))\b", re.I)
 PLATFORM = re.compile(r"\b(tiktok|instagram|youtube)\b", re.I)
@@ -120,6 +120,15 @@ def clean(value, limit):
     return value
 
 
+def ingredient(value):
+    line = clean(value, 250)
+    # Strip recipe-card footnote pointers and formatting left by embedded markup.
+    line = re.sub(r"\(+[Nn]ote \d+\)+", "", line)
+    line = re.sub(r"\(,\s*", "(", line)
+    line = re.sub(r"\([^()]*?(?:my favou?rite|I use |I prefer )[^()]*?\)", "", line, flags=re.I)
+    return ' '.join(line.replace("((", "(").replace("))", ")").split())
+
+
 def simple_name(value):
     s = value.lower().split('(')[0]
     return ' '.join(sorted(set(re.findall(r'[a-z0-9]+', s)) - {
@@ -138,6 +147,7 @@ def card(r, url, mode, today, works):
     review = feedback(r)
     name = clean(r['name'], 90)
     require(simple_name(name), "missing title")
+    require(not re.search(r"\b(?:wine|liqueur|beer|sake|vodka|sangria|cocktail|whisk[e]?y)\b", name, re.I), 'adult beverage')
     require(isinstance(r.get("recipeInstructions"), list) and len(r["recipeInstructions"]) >= 2, "missing method")
     total, prep = duration(r['totalTime']), duration(r['prepTime'])
     require(0 <= prep <= total and 1 <= total <= 240, "time")
@@ -146,7 +156,7 @@ def card(r, url, mode, today, works):
     require(1 <= servings <= 16, "yield")
     ingredients = r['recipeIngredient']
     require(isinstance(ingredients, list) and 3 <= len(ingredients) <= 40, 'ingredients')
-    foods = [clean(s, 250) for s in ingredients]
+    foods = [ingredient(s) for s in ingredients]
     require(sum(bool(re.match(r'^[\d¼-¾⅐-⅞]', s)) for s in foods) >= len(foods) * .6, 'measurements')
     require(not re.search(r'option [12]|see (?:recipe )?note|\b(?:raw milk|tartare|sashimi|cocktail|liqueur|ai.generated)\b', ' '.join([name]+foods), re.I), 'ambiguous or unsuitable')
     # Keep measured ingredients for shopping. The publisher supplies the exact method.
