@@ -1,0 +1,46 @@
+name: Family Menu checks
+on:
+  schedule:
+    # Run before each Pacific-time research task, including during daylight saving.
+    - cron: '37 12 * * 1'
+    - cron: '37 12 * * 2'
+    - cron: '37 2 * * 6'
+  workflow_dispatch:
+  push:
+    branches: [menu-bot-tests]
+permissions:
+  contents: read
+concurrency:
+  group: family-menu-checks-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  recipes:
+    if: github.event_name != 'schedule' || github.event.schedule == '37 12 * * 1'
+    name: Weekly recipe search
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/scout.py weekly
+  photos:
+    if: github.event_name != 'schedule' || github.event.schedule == '37 12 * * 2'
+    name: Recipe photo audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/check-photos.py
+  trends:
+    if: github.event_name != 'schedule' || github.event.schedule == '37 2 * * 6'
+    name: Trending recipe search
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/scout.py trending
