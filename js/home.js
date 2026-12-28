@@ -7,9 +7,10 @@
 // moment after the change, and picks up the other phone's changes when it
 // opens, comes back to the front, and every 20 seconds while it's open. If
 // both phones change the same thing, the later change wins.
+import { isFavorite } from "./planner.js";
 import * as db from "./db.js";
 import { state, refresh, DEFAULT_SETTINGS } from "./store.js";
-import { shareConfig, homeCommit, homeChanges } from "./share.js";
+import { shareConfig, flushList, homeCommit, homeChanges } from "./share.js";
 
 export const HOME_STORES = ["dishes", "photos", "plan", "wishes", "shopping"];
 // Settings that belong to one phone, not the family: the Claude key, the PIN,
@@ -92,7 +93,7 @@ function active() {
 // ---------- Changes made on this phone ----------
 
 function mark(key, at = Date.now()) {
-  meta.pending[key] = Math.max(at, (meta.pending[key] || 0) + 1);
+  meta.pending[key] = Math.max(at, (meta.known[key] || 0) + 1, (meta.pending[key] || 0) + 1);
 }
 
 function onLocalChange(store, value, removedId) {
@@ -245,24 +246,30 @@ async function applyRemote(key, doc) {
 }
 
 async function pull(cfg) {
-  let changed = 0;
+  // Read the complete snapshot first. A lost connection between pages must
+  // leave the joining phone's original favorites untouched.
+  const incoming = [];
+  let cursor = meta.cursor;
   for (let page = 0; page < 100; page++) {
-    const docs = await homeChanges(cfg, meta.cursor, 300);
-    for (const doc of docs) {
-      meta.cursor = doc.sv;
-      const at = Number(doc.at) || 0;
-      if (doc.by === meta.device) {
-        meta.known[doc.key] = Math.max(meta.known[doc.key] || 0, at);
-        continue;
-      }
-      if (!takeTheirs({ theirAt: at, pendingAt: meta.pending[doc.key], knownAt: meta.known[doc.key] })) continue;
+    const docs = await homeChanges(cfg, cursor, 300);
+    incoming.push(...docs);
+    if (docs.length < 300) break;
+    cursor = { sv: docs.at(-1).sv, key: docs.at(-1).key };
+  }
+  if (shareConfig()?.familyId !== cfg.familyId) return 0;
+  let changed = 0;
+  for (const doc of incoming) {
+    const at = Number(doc.at) || 0;
+    if (doc.by === meta.device) {
+      meta.known[doc.key] = Math.max(meta.known[doc.key] || 0, at);
+    } else if (takeTheirs({ theirAt: at, pendingAt: meta.pending[doc.key], knownAt: meta.known[doc.key] })) {
       if (await applyRemote(doc.key, doc)) changed++;
       meta.known[doc.key] = at;
-      delete meta.pending[doc.key];
+      if ((meta.pending[doc.key] || 0) <= at) delete meta.pending[doc.key];
     }
-    await saveMeta();
-    if (docs.length < 300) break;
+    meta.cursor = { sv: doc.sv, key: doc.key };
   }
+  if (incoming.length) await saveMeta();
   return changed;
 }
 
@@ -275,7 +282,7 @@ function setStatus(next) {
 
 /** { problem: "" | "denied" | "offline", lastSync, waiting } for the Settings card. */
 export function homeStatus() {
-  return { ...status, waiting: meta ? Object.keys(meta.pending).length : 0 };
+  return { ...status, waiting: (meta ? Object.keys(meta.pending).length : 0) + (shareConfig()?.outbox?.length || 0) };
 }
 
 export function onHomeStatus(fn) {
@@ -293,10 +300,13 @@ export function syncNow() {
   }
   running = (async () => {
     try {
-      await push(cfg);
+      // Compare remote changes against pending offline edits before publishing.
       const changed = await pull(cfg);
-      setStatus({ problem: "", lastSync: Date.now() });
+      if (shareConfig()?.familyId !== cfg.familyId) return;
       if (changed) refresh();
+      await push(cfg);
+      await flushList(cfg);
+      setStatus({ problem: "", lastSync: Date.now() });
     } catch (err) {
       setStatus({ problem: err?.status === 403 || err?.status === 400 ? "denied" : "offline" });
     }
@@ -347,7 +357,7 @@ async function allRows() {
 }
 
 function fresh() {
-  meta = { key: META_KEY, device: meta?.device || newDevice(), cursor: "", pending: {}, known: {} };
+  meta = { key: META_KEY, device: newDevice(), cursor: "", pending: {}, known: {} };
   takeSnapshot();
 }
 
@@ -388,23 +398,68 @@ export async function joinHome() {
   return setUp(() => joining());
 }
 
+// These merges run once, when a second phone joins. Later removals must
+// propagate normally, so we never reapply these unions during regular sync.
+export function mergeList(home, local) {
+  const extras = [...(home.extras || [])];
+  for (const item of local.extras || []) {
+    const existing = extras.find((x) => x.id === item.id || x.text.trim().toLowerCase() === item.text.trim().toLowerCase());
+    if (!existing) extras.push(item);
+    else if (item.checked && !existing.checked) extras[extras.indexOf(existing)] = { ...existing, checked: true };
+  }
+  const recipes = [...(home.recipes || [])];
+  for (const r of local.recipes || []) if (!recipes.some((x) => x.dishId === r.dishId)) recipes.push(r);
+  return { ...home, checked: { ...local.checked, ...home.checked }, extras, recipes };
+}
+
 async function joining() {
+  const favorites = [...state.dishes.values()].filter(isFavorite);
+  const shopping = [...state.shopping.values()];
   fresh();
   const cfg = shareConfig();
   const got = await pull(cfg);
+  if (!got) throw Object.assign(new Error("Empty home"), { status: 404 });
+  for (const dish of favorites) {
+    const current = state.dishes.get(dish.id);
+    if (current && (current.favorite || (!dish.favorite && isFavorite(current)))) continue;
+    const merged = { ...(current || dish), favorite: true };
+    state.dishes.set(dish.id, merged);
+    await db.put("dishes", merged);
+  }
+  for (const shop of shopping) {
+    const current = state.shopping.get(shop.id);
+    if (!current || current === shop) continue;
+    const merged = mergeList(current, shop);
+    if (JSON.stringify(merged) !== JSON.stringify(current)) {
+      state.shopping.set(merged.id, merged);
+      await db.put("shopping", merged);
+    }
+  }
   const inHome = new Set(Object.keys(meta.known));
   // The home's menu decides which starter recipes it has (one it deleted stays
   // deleted); this phone's own recipes, photos and plans join in.
   const rows = await allRows();
   const dishes = rows.find(([s]) => s === "dishes")[1];
-  const dropped = new Set(dishes.filter((d) => d.id.startsWith("seed-") && !inHome.has(docKey("dishes", d.id))).map((d) => d.id));
+  const keep = new Set(favorites.map((d) => d.id));
+  for (const slot of state.plan.values()) {
+    for (const item of slot.items || []) keep.add(item.dishId);
+    for (const id of slot.choices || []) keep.add(id);
+  }
+  for (const shop of state.shopping.values()) for (const item of shop.recipes || []) keep.add(item.dishId);
+  const dropped = new Set(dishes.filter((d) => d.id.startsWith("seed-") && !keep.has(d.id) && !inHome.has(docKey("dishes", d.id))).map((d) => d.id));
   for (const id of dropped) {
     await db.remove("dishes", id, { quiet: true });
     state.dishes.delete(id);
   }
   markEverything(rows.map(([s, list]) => [s, list.filter((r) => !dropped.has(s === "photos" ? r.dishId : s === "dishes" ? r.id : ""))]), inHome);
   await saveMeta();
-  const sent = await push(cfg);
-  setStatus({ problem: "", lastSync: Date.now() });
-  return { got, sent };
+  try {
+    const sent = await push(cfg);
+    setStatus({ problem: "", lastSync: Date.now() });
+    return { got, sent };
+  } catch (err) {
+    // The merge is complete locally. Keep the invite and pending changes for retry.
+    setStatus({ problem: err.status === 403 || err.status === 400 ? "denied" : "offline" });
+    return { got, sent: 0, waiting: true };
+  }
 }

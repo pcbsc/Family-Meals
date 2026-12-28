@@ -38,3 +38,24 @@ test("a home join link says so; a list-only link doesn't", () => {
   const list = joinLink(cfg, "https://example.com/meals/");
   assert.deepEqual(parseJoin(new URLSearchParams(list.split("?")[1])), cfg);
 });
+
+test("page continuation includes both timestamp and the tie-breaking document", async () => {
+  const { changeQuery, homeDocName } = await import("../../js/share.js");
+  const cfg = { projectId: "family", familyId: "A".repeat(32) };
+  const cursor = { sv: "2026-01-01T00:00:00.234Z", key: "dishes~last" };
+  const query = changeQuery(cfg, cursor, 300);
+  assert.deepEqual(query.orderBy.map((o) => o.field.fieldPath), ["sv", "__name__"]);
+  assert.deepEqual(query.startAt, { before: false, values: [{ timestampValue: cursor.sv }, { referenceValue: homeDocName(cfg, cursor.key) }] });
+  assert.equal(changeQuery(cfg, cursor.sv, 300).startAt, undefined);
+});
+
+test("pairing merges groceries and checkmarks without duplicating a dish or extra", async () => {
+  const { mergeList } = await import("../../js/home.js");
+  const a = { checked: { onion: true }, extras: [{ id: "a", text: "Milk" }], recipes: [{ dishId: "a" }] };
+  const b = { checked: { rice: true }, extras: [{ id: "b", text: "milk", checked: true }, { id: "c", text: "Oil" }], recipes: [{ dishId: "a" }, { dishId: "b" }] };
+  const merged = mergeList(a, b);
+  assert.deepEqual(merged.checked, { onion: true, rice: true });
+  assert.equal(merged.extras.length, 2);
+  assert.equal(merged.extras[0].checked, true);
+  assert.equal(merged.recipes.length, 2);
+});

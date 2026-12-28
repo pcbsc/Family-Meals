@@ -1,7 +1,7 @@
 // Settings (grown-ups only, behind the PIN if one is set) and the first-run
 // welcome that sets up the family and the starter menu.
 import { h, toast, confirmSheet, downloadFile, clearChildren, openSheet, confetti, once, unlockGrownUp } from "../ui.js";
-import { dateKey } from "../planner.js";
+import { dateKey, weekStart } from "../planner.js";
 import { MEALS, AVATARS, STARTER_DISHES, LATEST_STARTER_BATCH } from "../seed.js";
 import { SPICE_LEVELS } from "../recipe.js";
 import { state, saveSettings, addStarterDishes, addNewStarters, loadAll, go, refresh, db, cookPrefs } from "../store.js";
@@ -36,10 +36,52 @@ function cookWayCard() {
   );
 }
 
-const RULES_HELP = "Firebase said no. Check that Anonymous sign-in is on and the newest rules are pasted in (see the README).";
+const RULES_HELP = "Check Anonymous sign-in and publish the rules from Free setup below.";
+export const FIREBASE_RULES = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /families/{family} {
+      function invited() {
+        return request.auth != null && family.matches('[A-Za-z0-9]{32}');
+      }
+      allow get, create, update: if invited();
+      match /home/{item} {
+        allow get, list, create, update: if invited();
+      }
+    }
+  }
+}`;
+
+function setupGuide() {
+  const rules = h("textarea.text", { rows: 5, readOnly: true, "aria-label": "Firestore rules", value: FIREBASE_RULES,
+    onfocus: (e) => e.target.select() });
+  return h("details.sync-guide",
+    h("summary", "Free setup · first phone only"),
+    h("div.stack",
+      h("p", "1. Create a new project in the ",
+        h("a", { href: "https://console.firebase.google.com/", target: "_blank", rel: "noopener noreferrer" }, "Firebase console"),
+        ". Stay on Spark. Skip Analytics, trials and billing. If you reach a payment prompt, stop."),
+      h("p", "2. Open Authentication → Get started → Sign-in method. Enable Anonymous and save."),
+      h("p", "3. In Firestore Database, create the Standard (default) database in production mode. Choose a nearby location."),
+      h("p", "4. In this new database only, replace the Rules tab contents with these rules and tap Publish."),
+      rules,
+      h("button.btn.soft", { onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(FIREBASE_RULES);
+          toast("Rules copied");
+        } catch {
+          rules.focus();
+          rules.select();
+          toast("Use Copy on the selected rules");
+        }
+      } }, "Copy Firestore rules"),
+      h("p", "5. In Project settings → General → Your apps, register a Web app (</>). Skip Hosting. Copy apiKey and projectId into the two boxes below. Never paste a password or a service account key."),
+      h("p.muted.small", "Free daily limits apply. Sync can pause if you reach them. Spark requires no payment details."),
+    ));
+}
 
 function homeLine(st) {
-  if (st.problem === "denied") return "🚫 Firebase said no. Paste in the newest rules (see the README).";
+  if (st.problem === "denied") return RULES_HELP;
   if (st.problem === "offline") return "📡 Offline. Changes will go across when this phone is back online.";
   if (!st.lastSync) return "⏳ Getting in step…";
   const mins = Math.round((Date.now() - st.lastSync) / 60000);
@@ -51,9 +93,10 @@ function homeLine(st) {
  * shopping list and the family's settings, through the family's own free
  * Firebase project. (Older setups share only the shopping list.)
  */
-function shareCard() {
+function shareCard(setCleanup) {
   const box = h("div.stack");
   let stopListening = () => {};
+  setCleanup(() => stopListening());
   const shareHome = async (status) => {
     status.textContent = "🏠 Sharing our home… (this can take a minute the first time)";
     try {
@@ -97,7 +140,7 @@ function shareCard() {
       }
       box.append(...[
         h("p", cfg.home
-          ? "🏠 Our home is shared. The menu, photos, plan, wishes, shopping list and family settings are the same on both phones (changes go across within about 20 seconds)."
+          ? "🏠 Our home is shared. Favorites, recipes, photos, plans, wishes, groceries and family settings sync about every 20 seconds while open, and again when you return."
           : cfg.role === "member"
             ? "✅ This phone uses the family's shared shopping list."
             : "✅ The shopping list is shared. Open this link on the other phone to join:"),
@@ -108,7 +151,7 @@ function shareCard() {
           cfg.home ? h("button.btn.soft", { onclick: async () => { await syncNow(); draw(); } }, "🔄 Check now") : null,
           h("button.btn.ghost", {
             onclick: async () => {
-              const q = cfg.home ? "Stop sharing our home on this phone? Everything stays on this phone, but changes won't go across anymore." : "Stop sharing the shopping list on this phone?";
+              const q = cfg.home ? "Disconnect this phone? Recipes and plans stay here. Pending changes and the shared list may be lost. The invite link will still work." : "Stop sharing the shopping list on this phone?";
               if (!(await confirmSheet(q, { yes: "Stop sharing" }))) return;
               forgetToken();
               await saveSettings({ share: null });
@@ -130,6 +173,7 @@ function shareCard() {
           }, "🏠 Share our whole home"),
         ) : null,
         status,
+        setupGuide(),
         h("p.muted.small", "Anyone with the link can see and change what's shared, so only send it to family. The Claude key and the grown-up PIN stay on each phone."),
       ].filter(Boolean));
       return;
@@ -138,25 +182,27 @@ function shareCard() {
     let projectId = "";
     const status = h("p.muted.small", { role: "status" });
     box.append(
-      h("p", "Share our home with the other grown-up's phone: the same menu, photos, week plan, kids' wishes and shopping list, on both phones. It needs a free Firebase project (10 minutes, once). The ",
-        h("a", { href: "https://github.com/pcbsc/Family-Meals#our-home-on-two-phones", target: "_blank", rel: "noopener" }, "README"), " has the steps."),
+      h("p", "Sync favorites, meal plans and groceries. This also shares recipes, photos, wishes, family profiles and food notes through your Firebase project."),
+      h("p.muted.small", "First, back up both phones. If you have an Android backup, restore it before pairing. Already have a private invite? Open it on the second phone and tap Join."),
+      setupGuide(),
       h("label.field", h("span.field-label", "Web API key"),
         h("input.text", { autocomplete: "off", placeholder: "AIza…", oninput: (e) => (apiKey = e.target.value.trim()) })),
       h("label.field", h("span.field-label", "Project ID"),
         h("input.text", { autocomplete: "off", placeholder: "our-family-menu", oninput: (e) => (projectId = e.target.value.trim()) })),
       status,
       h("button.btn.primary", {
-        onclick: async () => {
+        onclick: once(async () => {
           if (!validSetup(apiKey, projectId)) {
             status.textContent = "❌ That doesn't look like a Firebase web API key and project ID.";
             return;
           }
           status.textContent = "Setting up…";
-          const cfg = { apiKey, projectId, familyId: newFamilyId(), role: "owner", home: true };
+          const cfg = { apiKey, projectId, familyId: newFamilyId(), role: "owner", home: false };
           await saveSettings({ share: cfg });
           try {
             forgetToken();
-            await startList(cfg, dateKey(new Date()));
+            const last = await startList(cfg, dateKey(weekStart(new Date(), state.settings.weekStartsOn)));
+            await saveSettings({ share: { ...shareConfig(), last, home: true } });
           } catch (err) {
             await saveSettings({ share: null });
             status.textContent = `❌ ${err.status === 403 || err.status === 400 ? RULES_HELP : err.message}`;
@@ -168,7 +214,7 @@ function shareCard() {
             await saveSettings({ share: { ...shareConfig(), home: false } });
             draw(`${status.textContent} For now, only the shopping list is shared.`);
           }
-        },
+        }),
       }, "🏠 Share our home"),
     );
   };
@@ -186,30 +232,45 @@ export function viewJoin({ params }) {
       h("button.btn.primary", { onclick: () => go("#/today", { replace: true }) }, "🏠 Go home")));
   } else {
     const status = h("p.muted", { role: "status" });
+    const restore = h("div.stack",
+      h("p.muted.small.center", "Moving from the Android app? To keep its favorites, restore its backup here before joining."),
+      h("button.btn.soft.wide", { onclick: () => restoreBackup(() => {
+        restore.remove();
+        status.textContent = "Backup restored. Tap Join to combine your favorites.";
+      }) }, "📂 Restore from file"));
     body.append(
       h("div.huge-emoji.center", cfg.home ? "🏠" : "📱"),
       h("h1.center", cfg.home ? "Join our home?" : "Join the family shopping list?"),
       h("p.big-text.center", cfg.home
-        ? "This phone will have the same menu, photos, week plan, wishes and shopping list as the other phone. Recipes you added on this phone join in too."
+        ? "Both phones will share favorites, recipes, photos, plans, wishes, groceries, family profiles and food notes. Your favorites are combined. If both planned the same meal, the inviting phone’s choice wins."
         : "This phone will see the same list and ticks as the planning phone."),
+      h("p.muted.small.center", `Only join an invite you trust. This sends shared data to ${cfg.projectId}. Anyone with the link can view and edit it.`),
+      cfg.home && !state.settings.onboarded ? restore : null,
       status,
       h("button.btn.primary.big.wide", {
         onclick: once(async () => {
+          if (!(await grownUp())) return;
+          const previous = shareConfig();
+          if (previous && (previous.familyId !== cfg.familyId || previous.projectId !== cfg.projectId || previous.apiKey !== cfg.apiKey)) {
+            status.textContent = "Already linked to another home. Stop sharing in Settings before switching.";
+            return;
+          }
+          if (previous && (previous.home || !cfg.home)) return go("#/today", { replace: true });
           status.textContent = cfg.home ? "🏠 Joining… (this can take a minute the first time)" : "Joining…";
-          await saveSettings({ share: { ...cfg, role: "member" } });
+          await saveSettings({ share: { ...cfg, home: false, role: "member" } });
           forgetToken();
           try {
             const list = await readList(cfg);
             if (!list) throw Object.assign(new Error("gone"), { status: 404 });
-            await saveSettings({ share: { ...state.settings.share, last: list } });
+            await saveSettings({ share: { ...state.settings.share, last: list, home: !!cfg.home } });
             if (cfg.home) {
-              const { got } = await joinHome();
+              const { got, waiting } = await joinHome();
               // The family and menu came across, so this phone is ready to use.
               if (!state.settings.onboarded && (state.settings.members || []).length) {
                 await saveSettings({ onboarded: true, onboardedAt: Date.now(), starterBatch: LATEST_STARTER_BATCH });
               }
               confetti(["🏠", "🎉"]);
-              toast(`Welcome home! ${got} things came across.`, { emoji: "🏠", ms: 5000 });
+              toast(waiting ? "Joined. Some changes are waiting to send. Check Settings → Sync two phones." : `Welcome home! ${got} things came across.`, { emoji: "🏠", ms: 5000 });
               go(state.settings.onboarded ? "#/today" : "#/welcome", { replace: true });
               return;
             }
@@ -221,7 +282,8 @@ export function viewJoin({ params }) {
               go("#/welcome", { replace: true });
             }
           } catch (err) {
-            await saveSettings({ share: null });
+            await saveSettings({ share: previous });
+            forgetToken();
             status.textContent = err.status === 404 ? "❌ That isn't there anymore. Ask for a new link."
               : err.status === 403 || err.status === 400 ? "❌ Firebase said no. Check the rules (see the README)."
                 : "❌ Couldn't reach it. Check the internet and try again.";
@@ -363,7 +425,7 @@ const saveBackup = once(async () => {
   refresh();
 });
 
-function restoreBackup() {
+function restoreBackup(afterRestore) {
   const input = h("input", { type: "file", accept: "application/json,.json", style: { display: "none" } });
   input.onchange = async () => {
     const file = input.files?.[0];
@@ -377,7 +439,8 @@ function restoreBackup() {
       await loadAll();
       await addNewStarters();
       toast("Backup restored!", { emoji: "✅" });
-      if (location.hash === "#/welcome" && state.settings.onboarded) go("#/today", { replace: true });
+      if (typeof afterRestore === "function") afterRestore();
+      else if (location.hash === "#/welcome" && state.settings.onboarded) go("#/today", { replace: true });
       else refresh();
     } catch (err) {
       toast(err.message || "That file couldn't be read.", { emoji: "😕", ms: 5000 });
@@ -387,11 +450,12 @@ function restoreBackup() {
   input.click();
 }
 
-export async function viewSettings() {
+export async function viewSettings({ params, setCleanup }) {
   if (!(await grownUp())) {
     go("#/today", { replace: true });
     return null;
   }
+  if (params.get("sync") === "1") return h("div.screen.settings", backHeader("Sync phones", { back: "#/today" }), shareCard(setCleanup));
   const s = state.settings;
   let key = s.apiKey;
   const keyStatus = h("p.muted.small", s.apiKey ? "✅ A key is saved on this device." : "No key yet.");
@@ -427,7 +491,7 @@ export async function viewSettings() {
 
   return h("div.screen.settings",
     backHeader("⚙️ Settings", { back: "#/today" }),
-    h("p.muted", "For grown-ups. Everything is saved on this device only, unless you share our home with the other phone."),
+    h("button.btn.soft.wide", { onclick: () => go("#/settings?sync=1") }, shareConfig()?.home ? "📱 Manage phone sync" : "📱 Sync two phones"),
 
     h("section.card", h("h2", "👨‍👩‍👧 Our family"), h("p.muted", "Everyone gets a face for rating dishes and making wishes."), familyEditor()),
 
@@ -440,7 +504,7 @@ export async function viewSettings() {
     ),
 
     cookWayCard(),
-    shareCard(),
+    shareCard(setCleanup),
 
     h("section.card",
       h("h2", "🥗 Food notes for Claude"),
@@ -492,7 +556,7 @@ export async function viewSettings() {
 
     h("section.card",
       h("h2", "💾 Backup"),
-      h("p", "Recipes and photos live only on this device. Save a backup file every month or so, and keep a copy in Google Drive or email it to yourself."),
+      h("p", "Save a backup before pairing or restoring. Keep it private. After restoring a backup, reconnect using your private join link."),
       h("p.muted.small", s.lastBackupAt ? `Last backup: ${new Date(s.lastBackupAt).toLocaleDateString()}` : "No backup yet."),
       h("div.row.wrap",
         h("button.btn.primary", { onclick: saveBackup }, "💾 Save backup file"),

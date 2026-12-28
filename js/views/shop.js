@@ -8,7 +8,7 @@ import { dateKey, fromKey, addDays, weekStart, weekDays } from "../planner.js";
 import {
   state, getSlot, slotDishes, shoppingFor, saveShopping, saveSettings, cookPrefs, ourLines, go, db, haveItems, addHave, removeHave,
 } from "../store.js";
-import { shareConfig, readList, writeList, startList, tickId, extraId } from "../share.js";
+import { shareConfig, readList, writeList, queueList, flushList, startList, tickId, extraId } from "../share.js";
 import { MEALS } from "../seed.js";
 import { icon, dishArt } from "../components.js";
 import { FOODS } from "../storage.js";
@@ -93,6 +93,8 @@ export function viewShop({ params, setCleanup }) {
   let remote = shared && lastRemote?.familyId === cfg.familyId ? lastRemote.list : shared ? state.settings.share?.last || null : null;
   let problem = "";
   let writing = 0;
+  let closed = false;
+  let revision = 0;
   const body = h("div.stack");
 
   // ---------- Shared list: reading, writing, keeping in step ----------
@@ -100,11 +102,12 @@ export function viewShop({ params, setCleanup }) {
     remote = list;
     lastRemote = { familyId: cfg.familyId, list };
   };
-  const write = async (fields, paths) => {
+  const write = async (fields, paths, queued = true) => {
     writing++;
+    revision++;
     try {
-      const fresh = await writeList(cfg, fields, paths);
-      if (writing === 1) keep(fresh);
+      const fresh = queued ? await queueList(cfg, fields, paths, remote) : await writeList(cfg, fields, paths);
+      if (fresh && writing === 1 && !closed) keep(fresh);
       problem = "";
     } catch (err) {
       problem = err.status === 403 ? "denied" : "offline";
@@ -114,11 +117,14 @@ export function viewShop({ params, setCleanup }) {
     }
   };
   const pull = async () => {
-    if (writing) return;
+    if (writing || closed) return;
+    const before = revision;
     try {
+      await flushList(cfg);
       let list = await readList(cfg);
       if (!list && !member) list = await startList(cfg, weekKey);
-      if (writing) return;
+      if (closed || writing || before !== revision || shareConfig()?.familyId !== cfg.familyId) return;
+      const recovering = !!problem;
       problem = list ? "" : "gone";
       const changed = list && list.updateTime !== remote?.updateTime;
       if (list) keep(list);
@@ -127,7 +133,7 @@ export function viewShop({ params, setCleanup }) {
         await addToHave(list.bought);
         await saveSettings({ share: { ...state.settings.share, seenDoneAt: list.doneAt } });
       }
-      if (changed || !list) {
+      if (recovering || changed || !list) {
         await saveSettings({ share: { ...state.settings.share, last: list } });
         draw();
       }
@@ -210,19 +216,36 @@ export function viewShop({ params, setCleanup }) {
     if (sending) return;
     const extras = shop.extras.filter((x) => !x.sent && x.text);
     const recipes = member ? (shop.recipes || []).filter((r) => !r.sent && state.dishes.get(r.dishId)) : [];
-    if (!extras.length && !recipes.length) return;
+    const ticks = Object.fromEntries(Object.keys(shop.checked || {}).filter((key) => shop.checked[key]).map((key) => [tickId(key), true]));
+    if (!extras.length && !recipes.length && !Object.keys(ticks).length) return;
     sending = true;
     const texts = [
       ...extras.map((x) => x.text),
       ...buildGroceryList(recipes.map((r) => ({ dish: state.dishes.get(r.dishId), servings: r.servings })))
         .filter((i) => !i.pantry).map((i) => (i.amount ? `${i.name} (${i.amount})` : i.name)),
     ];
-    const known = new Set((remote?.extras || []).map((x) => x.text.toLowerCase()));
-    const fresh = [...new Set(texts)].filter((t) => !known.has(t.toLowerCase())).map((text, n) => ({ id: extraId() + n, text, at: Date.now() + n }));
-    if (fresh.length) await write({ extras: Object.fromEntries(fresh.map((x) => [x.id, { text: x.text, checked: false, at: x.at }])) }, fresh.map((x) => `extras.${x.id}`));
-    if (!problem) {
+    const known = new Map((remote?.extras || []).map((x) => [x.text.trim().toLowerCase(), x]));
+    const additions = {};
+    const paths = Object.keys(ticks).map((id) => `ticks.${id}`);
+    for (const text of texts) {
+      const key = text.trim().toLowerCase();
+      const prev = known.get(key);
+      const checked = extras.some((x) => x.text.trim().toLowerCase() === key && x.checked);
+      if (prev) {
+        if (checked && !prev.checked) {
+          additions[prev.id] = { checked: true };
+          paths.push(`extras.${prev.id}.checked`);
+        }
+      } else {
+        const id = tickId(key);
+        additions[id] = { text, checked, at: Date.now() + paths.length };
+        paths.push(`extras.${id}`);
+      }
+    }
+    if (paths.length) await write({ extras: additions, ticks }, [...new Set(paths)], false);
+    if (!problem && shoppingFor(weekKey).extras === shop.extras) {
       await saveShopping({
-        ...shop,
+        ...shop, checked: {},
         extras: shop.extras.map((x) => ({ ...x, sent: true })),
         recipes: (shop.recipes || []).map((r) => (member ? { ...r, sent: true } : r)),
       });
@@ -243,12 +266,14 @@ export function viewShop({ params, setCleanup }) {
     const bought = newWeek ? (remote.extras || []).filter((e) => e.checked) : [];
     await write(
       newWeek ? { items: payload, week: weekKey, ticks: {} } : { items: payload, week: weekKey },
-      newWeek ? ["items", "week", "ticks", ...bought.map((e) => `extras.${e.id}`)] : ["items", "week"],
+      newWeek ? ["items", "week", "ticks", ...bought.map((e) => `extras.${e.id}`)] : ["items", "week"], false,
     );
     publishing = false;
+    if (newWeek && !problem) draw();
   };
 
   const draw = () => {
+    if (closed) return;
     // Keep a partially typed grocery when another phone updates the list.
     const previous = body.querySelector("input.text");
     const editing = previous && previous === document.activeElement;
@@ -421,22 +446,23 @@ export function viewShop({ params, setCleanup }) {
         h("button.btn.primary.shop-send", { onclick: () => sendList(items, list) }, icon("share-white"), "Send the list"),
       ),
       tickedCount ? h("button.btn.ghost.center-btn", { onclick: redrawAfter(() => list.untickAll()) }, "Untick all") : null,
-      shared ? null : h("p.muted.small.center", h("a", { href: "#/settings" }, "📱 Share this list with another phone")),
+      h("p.muted.small.center", h("a", { href: "#/settings?sync=1" }, shared ? "📱 Manage phone sync" : "📱 Sync two phones")),
     ].filter(Boolean));
 
     if (shared && remote && !problem) {
-      sendLocal(shop);
-      if (!member) publish(mine.items);
+      if (member || remote.week === weekKey) sendLocal(shop);
+      if (!member && !sending) publish(mine.items);
     }
   };
   draw();
 
   if (shared) {
     pull();
-    const timer = setInterval(() => document.visibilityState === "visible" && pull(), 4000);
+    const timer = setInterval(() => document.visibilityState === "visible" && pull(), 6000);
     const onShow = () => document.visibilityState === "visible" && pull();
     document.addEventListener("visibilitychange", onShow);
     setCleanup(() => {
+      closed = true;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onShow);
     });

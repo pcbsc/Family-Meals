@@ -231,50 +231,60 @@ For a starter recipe, the video is the creator's version, so their amounts may d
 
 ## Our home on two phones
 
-Both grown-ups' phones can share the whole home: the same menu (with your photos and ratings),
-the week's plan, the kids' wishes, "what we have", Brave Bites and the shopping list, ticks and
-all. A change on one phone shows up on the other within about 20 seconds (straight away when
-the other phone opens the app). Because the app has no server of its own, it all lives in your
-own free Firebase project (Google's free "Spark" plan is plenty). Set it up once, on a
-computer, in about 10 minutes:
+[Open phone sync](https://pcbsc.github.io/Family-Meals/#/settings?sync=1) from a phone that has
+finished setup. You can also tap **Settings → Sync two phones**. Changes arrive when you open
+the app and about every 20 seconds while it is visible. The current shopping list also checks
+for ticks every six seconds while Shop is open. Offline edits retry after reconnecting.
 
-1. Go to [console.firebase.google.com](https://console.firebase.google.com), sign in with a
-   Google account and **Create a project** (any name, like "our-family-menu"). Google Analytics
-   isn't needed.
-2. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable → Save.**
-3. **Build → Firestore Database → Create database.** Pick a location near you and start in
-   **production mode**.
-4. In Firestore, open the **Rules** tab, replace everything with this and **Publish**:
+**Before pairing**, back up each phone. For an Android APK, choose **Settings → Save backup file**
+and then **Restore from file** in the web version on that same phone. Check Favorites before
+removing anything. A restore replaces that browser's local data and disconnects it from sync.
+
+The first phone shares its recipes, favorites, photos, meal plans, groceries, wishes, family
+profiles, food notes and preferences. The second phone contributes its own recipes, favorites,
+extra groceries and non-overlapping plans. For a meal planned on both phones, the inviting
+phone's version wins at pairing. Check shared family and allergy settings before cooking.
+Later changes to the same record use the newer timestamp. The PIN and Claude key stay separate.
+The join link and Firebase sign-in tokens are excluded from new backups.
+
+### Free one-time setup
+
+1. In [Firebase](https://console.firebase.google.com/), create a **new** project on the free
+   **Spark** plan. Skip Analytics, billing and trials. No payment method is needed. Free quotas
+   apply. If a limit is reached, sync can pause until the quota resets.
+2. Under **Authentication → Get started → Sign-in method**, enable **Anonymous** and save.
+3. In **Firestore Database**, create the **Standard** default database in production mode.
+   Choose a region near you.
+4. In this new database only, open **Rules**, replace the contents with the rules below and
+   **Publish**. You can also tap **Copy Firestore rules** inside the app under **Free setup**.
 
    ```
    rules_version = '2';
    service cloud.firestore {
      match /databases/{database}/documents {
        match /families/{family} {
-         allow get, create, update: if request.auth != null && family.size() >= 24;
+         function invited() {
+           return request.auth != null && family.matches('[A-Za-z0-9]{32}');
+         }
+         allow get, create, update: if invited();
          match /home/{item} {
-           allow read, write: if request.auth != null && family.size() >= 24;
+           allow get, list, create, update: if invited();
          }
        }
      }
    }
    ```
 
-5. **Project settings** (⚙️ next to Project Overview) → **General** → **Your apps** → the
-   **</>** (Web) button. Give it a nickname and **Register app**. Copy the `apiKey` and the
-   `projectId` it shows.
-6. On the phone that has your menu: **⚙️ Settings → 🏠 Our home on two phones**, paste both and
-   tap **🏠 Share our home**. The first time, everything on that phone goes up (a minute or so).
-7. Tap **📤 Send the join link** and open the link on the other phone (text it, or AirDrop /
-   Nearby Share it). Tap **✅ Join**. A brand-new phone gets the family and the whole menu and
-   is ready to use; recipes already added on that phone join the home too.
+5. In **Project settings → General → Your apps**, register a Web app (</>). Skip Hosting.
+   Copy the public `apiKey` and `projectId` into the first phone's setup form. No private key
+   or Google password goes into Family Menu.
+6. Tap **Share our home** once. When the upload finishes, use **Send the join link** privately.
+   On the other phone, open the invite in the same browser used for Family Menu and tap **Join**.
+   Do not start a second home.
 
-Either phone can plan, cook, rate, tick and invite. If both phones change the same thing at
-the same moment, the later change wins. **What stays on each phone:** the Claude key (add it on
-each phone that will use Claude), the grown-up PIN, and backup reminders. The Firebase key is
-meant to be public (it only identifies the project); what keeps your home private is the long,
-random family code in the join link, so only send it to family. **Stop sharing** in Settings
-turns it off on that phone; everything already on it stays.
+Anyone with the private link can read and edit this home. Keep the link private. **Stop sharing**
+disconnects this browser. Existing invites remain valid and the Firebase project retains its data.
+To revoke access to the old home, disable access to it in the project's Firestore rules.
 
 **Set up sharing before this update?** Your shopping list keeps working. To share the whole home,
 paste the new rules above (step 4), then tap **🏠 Share our whole home** in Settings and send

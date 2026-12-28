@@ -126,7 +126,7 @@ async function json(res) {
 
 async function idToken(cfg) {
   if (token && token.apiKey === cfg.apiKey && token.exp > Date.now() + 60_000) return token.idToken;
-  const refresh = state.settings.share?.refreshToken;
+  const refresh = shareConfig()?.apiKey === cfg.apiKey ? state.settings.share.refreshToken : null;
   let out;
   if (refresh) {
     try {
@@ -148,7 +148,7 @@ async function idToken(cfg) {
     }));
   }
   token = { idToken: out.idToken, exp: Date.now() + (Number(out.expiresIn) || 3600) * 1000, apiKey: cfg.apiKey };
-  if (out.refreshToken && out.refreshToken !== refresh && state.settings.share) {
+  if (out.refreshToken && out.refreshToken !== refresh && shareConfig()?.apiKey === cfg.apiKey) {
     await saveSettings({ share: { ...state.settings.share, refreshToken: out.refreshToken } });
   }
   return token.idToken;
@@ -226,15 +226,25 @@ export async function homeCommit(cfg, docs) {
   });
 }
 
-/** Our home's documents saved after `since` (a server time), oldest first: [{ key, sv, ...fields }]. */
-export async function homeChanges(cfg, since, limit = 300) {
+// A Firestore commit shares one timestamp. Include the document path to avoid
+// skipping the tail of a batch when it spans two pages.
+export function changeQuery(cfg, cursor, limit) {
+  return {
+    from: [{ collectionId: "home" }],
+    orderBy: [
+      { field: { fieldPath: "sv" }, direction: "ASCENDING" },
+      { field: { fieldPath: "__name__" }, direction: "ASCENDING" },
+    ],
+    ...(cursor?.key && cursor.sv ? { startAt: { before: false, values: [
+      { timestampValue: cursor.sv }, { referenceValue: homeDocName(cfg, cursor.key) },
+    ] } } : {}),
+    limit,
+  };
+}
+
+export async function homeChanges(cfg, cursor, limit = 300) {
   const rows = await homeFetch(cfg, `${DB_PATH(cfg)}/families/${cfg.familyId}:runQuery`, {
-    structuredQuery: {
-      from: [{ collectionId: "home" }],
-      where: { fieldFilter: { field: { fieldPath: "sv" }, op: "GREATER_THAN", value: { timestampValue: since || "1970-01-01T00:00:00Z" } } },
-      orderBy: [{ field: { fieldPath: "sv" }, direction: "ASCENDING" }],
-      limit,
-    },
+    structuredQuery: changeQuery(cfg, cursor, limit),
   });
   return (Array.isArray(rows) ? rows : [])
     .filter((r) => r?.document?.name && r.document.fields?.sv?.timestampValue)
@@ -243,4 +253,33 @@ export async function homeChanges(cfg, since, limit = 300) {
 
 export function forgetToken() {
   token = null;
+}
+
+// Queue only the fields touched by a shopper. Keep the optimistic copy and its
+// outstanding patches together so closing the app offline doesn't lose a tick.
+let sendingList = null;
+export async function queueList(cfg, fields, paths, last) {
+  const current = shareConfig();
+  if (current?.familyId !== cfg.familyId) throw new Error("Sharing changed");
+  const outbox = [...(current.outbox || []), { fields, paths }];
+  await saveSettings({ share: { ...current, outbox, last } });
+  return flushList(cfg);
+}
+
+export async function flushList(cfg) {
+  while (sendingList) await sendingList;
+  if (shareConfig()?.familyId !== cfg.familyId || !shareConfig()?.outbox?.length) return;
+  sendingList = (async () => {
+    let list;
+    while (shareConfig()?.familyId === cfg.familyId && shareConfig().outbox?.length) {
+      const { fields, paths } = shareConfig().outbox[0];
+      list = await writeList(cfg, fields, paths);
+      const current = shareConfig();
+      if (current?.familyId !== cfg.familyId) return;
+      const outbox = current.outbox.slice(1);
+      await saveSettings({ share: { ...current, outbox, last: outbox.length ? current.last : list } });
+    }
+    return list;
+  })().finally(() => { sendingList = null; });
+  return sendingList;
 }

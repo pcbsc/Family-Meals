@@ -130,7 +130,7 @@ export async function exportAll() {
     } else if (store === "settings") {
       // The Claude key stays on this device; a backup file gets passed around.
       // So does this phone's own record of what it has shared with the home.
-      out.settings = rows.filter((r) => r.key !== "home-sync").map((r) => (r.key === "main" ? { ...r, value: { ...r.value, apiKey: "" } } : r));
+      out.settings = rows.filter((r) => r.key !== "home-sync").map((r) => (r.key === "main" ? { ...r, value: { ...r.value, apiKey: "", share: null } } : r));
     } else {
       out[store] = rows;
     }
@@ -164,8 +164,8 @@ export async function importAll(data) {
   } catch {
     throw damaged();
   }
-  rows.settings = rows.settings.map((r) =>
-    r.key === "main" ? { ...r, value: { ...r.value, apiKey: current?.value?.apiKey || "" } } : r,
+  rows.settings = rows.settings.filter((r) => r.key !== "home-sync").map((r) =>
+    r.key === "main" ? { ...r, value: { ...r.value, apiKey: current?.value?.apiKey || "", share: null } } : r,
   );
   const db = await open();
   const tx = db.transaction(STORES, "readwrite");

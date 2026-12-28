@@ -181,9 +181,10 @@ async function setupFirebase(ctx) {
       if (!homeRules || !body.writes.every((w) => /^projects\/test-family-menu\/databases\/\(default\)\/documents\/families\/[A-Za-z0-9]{24,}\/home\/[^/]+$/.test(w.update.name))) {
         return json(route, 403, { error: { message: "Missing or insufficient permissions." } });
       }
+      const commitTime = new Date(++svTime).toISOString();
       for (const w of body.writes) {
         assert.deepEqual(w.updateTransforms, [{ fieldPath: "sv", setToServerValue: "REQUEST_TIME" }]);
-        homeDocs.set(w.update.name, { name: w.update.name, fields: { ...w.update.fields, sv: { timestampValue: new Date(++svTime).toISOString() } } });
+        homeDocs.set(w.update.name, { name: w.update.name, fields: { ...w.update.fields, sv: { timestampValue: commitTime } } });
       }
       return json(route, 200, { writeResults: body.writes.map(() => ({})) });
     }
@@ -191,10 +192,13 @@ async function setupFirebase(ctx) {
     if (req.method() === "POST" && query) {
       if (!homeRules) return json(route, 403, { error: { message: "Missing or insufficient permissions." } });
       const q = JSON.parse(req.postData()).structuredQuery;
-      const since = q.where.fieldFilter.value.timestampValue;
+      const since = q.startAt?.values[0].timestampValue || "";
+      const lastName = q.startAt?.values[1].referenceValue || "";
       const found = [...homeDocs.values()]
-        .filter((d) => d.name.startsWith(`${query[1]}/home/`) && d.fields.sv.timestampValue > since)
-        .sort((a, b) => (a.fields.sv.timestampValue < b.fields.sv.timestampValue ? -1 : 1))
+        .filter((d) => d.name.startsWith(`${query[1]}/home/`) &&
+          (d.fields.sv.timestampValue > since || (d.fields.sv.timestampValue === since && d.name > lastName)))
+        .sort((a, b) => a.fields.sv.timestampValue === b.fields.sv.timestampValue
+          ? (a.name < b.name ? -1 : 1) : (a.fields.sv.timestampValue < b.fields.sv.timestampValue ? -1 : 1))
         .slice(0, q.limit);
       return json(route, 200, found.length ? found.map((document) => ({ document, readTime: "x" })) : [{ readTime: "x" }]);
     }
@@ -1397,6 +1401,9 @@ await check("our whole home is shared with a second phone, both ways", async () 
   await phone.getByText("Next ▶").click();
   await phone.getByText("Yes, add them").click();
   await phone.locator(".meal-cards").waitFor();
+  const kept = first.dishes.find((id) => id.startsWith("seed-") && STARTER_DISHES.some((d) => "seed-" + d.seedKey === id));
+  assert.ok(kept);
+  await phone.evaluate(async (id) => (await import("./js/store.js")).updateDish(id, { favorite: true }), kept);
   const own = await phone.evaluate(async () => {
     const store = await import("./js/store.js");
     return (await store.saveDish({ ...store.blankDish(), name: "Mom's Kimchi Stew", ingredients: ["2 cups kimchi"], steps: ["Simmer for 20 minutes."] })).id;
@@ -1410,6 +1417,12 @@ await check("our whole home is shared with a second phone, both ways", async () 
   assert.ok(second.dishes.includes(own));
   assert.equal(second.dishes.includes(deletedBefore), false, "a starter the home deleted doesn't come back");
   await sync(page);
+  for (const p of [page, phone]) {
+    assert.equal(await p.evaluate(async (id) => (await import("./js/store.js")).state.dishes.get(id).favorite, kept), true);
+    const backup = await p.evaluate(async () => (await import("./js/db.js")).exportAll());
+    assert.ok(!JSON.stringify(backup).includes("refresh-token"));
+    assert.ok(!JSON.stringify(backup).includes(new URLSearchParams(link.split("?")[1]).get("f")));
+  }
   assert.ok((await peek(page)).dishes.includes(own), "the other phone's own recipe joined the home");
   assert.deepEqual(second.members, first.members);
   assert.deepEqual(second.plan, first.plan);

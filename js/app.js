@@ -70,17 +70,15 @@ async function render({ keepScroll = false } = {}) {
 
   if (currentKey && !keepScroll) scrollMemory.set(currentKey, window.scrollY);
   const y = keepScroll ? window.scrollY : scrollMemory.get(raw) ?? 0;
-  if (!keepScroll) {
-    cleanup?.();
-    cleanup = null;
-  }
+  cleanup?.();
+  cleanup = null;
   const token = ++renderToken;
   let node;
   try {
     node = await route.view({
       match: path.match(route.re),
       params: new URLSearchParams(query),
-      setCleanup: (fn) => (cleanup = fn),
+      setCleanup: (fn) => { if (token === renderToken) cleanup = fn; else fn(); },
     });
   } catch (err) {
     node = errorScreen(err);

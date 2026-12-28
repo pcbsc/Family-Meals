@@ -1502,3 +1502,8 @@ section.card.leftover-note { background: var(--green-soft); box-shadow: none; }
   .intro-features { margin-bottom: 16px; }
   .intro p { margin-block: 10px; }
 }
+
+.sync-guide { background: var(--cream, #fff8eb); padding: 12px 14px; border-radius: 16px; }
+.sync-guide summary { cursor: pointer; font-weight: 800; padding: 5px 0; }
+.sync-guide .stack { margin-top: 12px; }
+.sync-guide textarea { font: 13px/1.4 monospace; }
