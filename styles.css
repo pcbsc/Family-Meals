@@ -1527,3 +1527,9 @@ section.card.leftover-note { background: var(--green-soft); box-shadow: none; }
 
 .dish > .top.sub { pointer-events: none; }
 .dish > .top.sub button { pointer-events: auto; }
+
+.weekly:empty { display: none; }
+.weekly { display: grid; gap: 12px; min-width: 0; }
+.weekly .weekly-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr)); gap: 14px; align-items: start; }
+.weekly .weekly-list + h2 { margin-top: 14px; }
+.weekly .trend .row.wrap > a { flex-basis: 120px; }

@@ -5,6 +5,8 @@ import { MEALS, CATEGORIES, CUISINES, DISCOVER, STARTER_DISHES, LATEST_STARTER_B
 import { isFavorite } from "../planner.js";
 import { state, dishList, rating, go } from "../store.js";
 import { dishTile, backHeader, needKeySheet } from "../components.js";
+import { weeklyPicks, photoUpdate, onUpdates, checkUpdates, updateStatus } from "../updates.js";
+import { pickCard } from "./trending.js";
 import { runImport } from "./add.js";
 
 import { recipeMinutes } from "../recipe.js";
@@ -118,7 +120,13 @@ function menuTile(dish, onclick = () => go(`#/dish/${dish.id}`)) {
   return tile;
 }
 
-export function viewMenu({ params }) {
+export function viewMenu({ params, setCleanup }) {
+  if (params.get("new") === "1") {
+    lastNew = true;
+    lastQuick = false;
+    lastQuery = "";
+    lastKind = lastFilter = "all";
+  }
   let filter = FILTERS.some((f) => f.key === params.get("c")) ? params.get("c") : lastFilter;
   let query = lastQuery;
   // Only the kinds of food we actually have dishes for.
@@ -136,8 +144,12 @@ export function viewMenu({ params }) {
   });
   const count = h("strong", { role: "status" });
   const quick = h("button.quick", { onclick: () => { lastQuick = !lastQuick; draw(); } }, "≤ 30 min");
-  const hasNew = dishList().some((d) => latest.has(d.seedKey));
-  if (!hasNew) lastNew = false;
+  const picks = h("section.weekly");
+  const pickList = h("div.weekly-list");
+  const edition = h("p.muted.small", { role: "status" });
+  const check = h("button.btn.soft.small", { onclick: checkUpdates }, "Refresh");
+  const heading = h("div.row.wrap", h("h2.grow", "Weekly picks"), check);
+  const starterLabel = h("h2", "New in your menu");
   const fresh = h("button.fresh", { onclick: () => { lastNew = !lastNew; draw(); } }, "New");
   const reset = h("button.reset-menu", { onclick: () => {
     query = search.value = "";
@@ -150,8 +162,8 @@ export function viewMenu({ params }) {
     filters.scrollLeft = 0;
     search.focus({ preventScroll: true });
   } }, "Reset");
-  const matches = (d) => {
-    if (lastNew && !latest.has(d.seedKey)) return false;
+  const matches = (d, pick = false) => {
+    if (!pick && lastNew && !latest.has(d.seedKey)) return false;
     if (lastQuick && !(recipeMinutes(d) > 0 && recipeMinutes(d) <= 30)) return false;
     if (kind !== "all" && cuisineOf(d) !== kind) return false;
     if (filter === "fav") return isFavorite(d);
@@ -160,6 +172,35 @@ export function viewMenu({ params }) {
     if (filter !== "all") return (d.meals || []).includes(filter);
     return true;
   };
+  let lastPicks;
+  let lastPhotos;
+  let savedCount = 0;
+  function drawPicks() {
+    if (!lastNew) {
+      picks.replaceChildren();
+      return;
+    }
+    const data = weeklyPicks();
+    const { checking, lastChecked } = updateStatus();
+    check.disabled = checking;
+    edition.textContent = (data ? "Picks from " + data.updated : "Weekly picks unavailable") +
+      (checking ? " · Checking…" : lastChecked ? " · Checked " + new Date(lastChecked).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : data ? " · Saved copy" : "");
+    const photos = data?.items.map((r) => photoUpdate(r.url)?.src).join("|");
+    if (data === lastPicks && photos === lastPhotos && picks.childElementCount) return;
+    lastPhotos = photos;
+    lastPicks = data;
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const items = (data?.items || []).filter((r) => {
+      const d = { ...r, meals: [r.meal], prepMinutes: r.prep, cookMinutes: r.minutes - r.prep };
+      const text = searchText(d);
+      return matches(d, true) && terms.every((t) => text.includes(t));
+    });
+    pickList.replaceChildren(...items.map(pickCard));
+    picks.replaceChildren(heading, edition,
+      items.length ? pickList : h("p.muted", data ? "No weekly picks match these filters." : "Connect to the internet and tap Refresh."),
+      ...(savedCount ? [starterLabel] : []));
+  }
+  setCleanup(onUpdates(drawPicks));
   const draw = () => {
     lastFilter = filter;
     lastKind = kind;
@@ -177,7 +218,7 @@ export function viewMenu({ params }) {
     reset.hidden = !lastNew && !query && filter === "all" && kind === "all" && !lastQuick;
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     const list = dishList()
-      .filter(matches)
+      .filter((d) => matches(d))
       .filter((d) => {
         const text = searchText(d);
         return terms.every((term) => text.includes(term));
@@ -186,8 +227,11 @@ export function viewMenu({ params }) {
         Number(isFavorite(b)) - Number(isFavorite(a)) ||
         (rating(b) ?? 2.5) - (rating(a) ?? 2.5) ||
         a.name.localeCompare(b.name));
-    count.textContent = `${list.length} ${list.length === 1 ? "dish" : "dishes"}`;
-    if (!list.length) {
+    savedCount = list.length;
+    lastPicks = null;
+    drawPicks();
+    count.textContent = lastNew ? "New recipes" : `${list.length} ${list.length === 1 ? "dish" : "dishes"}`;
+    if (!list.length && !lastNew) {
       grid.append(h("div.empty-state",
         h("div.huge-emoji", "🍽️"),
         h("p", state.dishes.size ? "No dishes here." : "Our menu is empty. Let's add a dish!"),
@@ -211,7 +255,8 @@ export function viewMenu({ params }) {
     search,
     filters,
     kindsBox,
-    h("div.menu-summary", count, hasNew ? fresh : null, quick, reset),
+    h("div.menu-summary", count, fresh, quick, reset),
+    picks,
     grid,
   );
 }

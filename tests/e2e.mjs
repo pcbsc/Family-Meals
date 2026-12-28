@@ -77,6 +77,10 @@ const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 const fakePlayer = (route) => route.fulfill({ status: 200, headers: { "content-type": "text/html" }, body: "<!doctype html><p>fake player</p>" });
 
 async function setupRoutes(context) {
+  await context.route("https://raw.githubusercontent.com/pcbsc/Family-Meals/recipe-trends/*.json", (route) => {
+    const file = new URL(route.request().url()).pathname.split("/").pop();
+    return route.fulfill({ headers: CORS, contentType: "application/json", body: readFileSync(join(ROOT, file), "utf8") });
+  });
   // External food photos stay out of the automated browser suite.
   await context.route(/^https:\/\//, (route) => route.request().resourceType() === "image"
     ? route.fulfill({ status: 200, headers: { "content-type": "image/png" }, body: PIXEL })
@@ -247,6 +251,8 @@ await check("first run sets up the family and the starter menu", async () => {
 
 await check("New shows the latest recipe collection and Reset brings the full menu back", async () => {
   await page.locator(".menu-summary .fresh").click();
+  await page.locator(".weekly .trend").first().waitFor();
+  assert.equal(await page.locator(".weekly .trend").count(), JSON.parse(readFileSync(join(ROOT, "weekly.json"))).items.length);
   const expected = STARTER_DISHES.filter((d) => d.batch === LATEST_STARTER_BATCH).map((d) => d.name);
   assert.deepEqual((await page.locator(".tile-name").allTextContents()).sort(), expected.sort());
   await page.locator(".reset-menu").click();

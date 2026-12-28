@@ -16,6 +16,7 @@ import { viewFridge } from "./views/fridge.js";
 import { viewStickers } from "./views/stickers.js";
 import { viewKeep } from "./views/keep.js";
 import { viewCookbook } from "./views/cookbook.js";
+import { startUpdates } from "./updates.js";
 import { startHomeSync } from "./home.js";
 
 // full: hides the tab bar. still: background refreshes don't redraw it (so
@@ -120,6 +121,7 @@ async function start() {
     document.getElementById("view").replaceChildren(errorScreen(err));
     return;
   }
+  startUpdates();
   askToKeepData();
   // A shared home sends this phone's changes and picks up the other phone's.
   await startHomeSync().catch((err) => console.error(err));

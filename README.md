@@ -4,7 +4,17 @@
 
 Moving from the Android app? Keep it installed. In the old app, open **Today → Settings → Save backup file**. Open the web shortcut, select **Restore from file** on the welcome screen, and choose that private JSON file. Check Favorites and Week. If you already set up the web app, the same restore button is in Settings. Restoring replaces existing browser data. The two copies use separate storage. Keep using the same browser profile and keep your backup. The Claude key is excluded.
 
-**Menu → New** shows 13 additions, including five Korean fusion recipes. **Today → Trending** checks a public recipe feed when opened. The feed lives in `trending.json` on the `recipe-trends` branch. Weekly research looks for social food trends backed by firsthand feedback. These are curated picks, not live rankings. Reviews refer to the linked originals. Tap **Save to Menu** for an offline family adaptation without an AI key. The app sends no family data with feed requests. When offline it uses the last successful list or the bundled edition.
+**[Menu → New](https://pcbsc.github.io/Family-Meals/#/menu?new=1)** shows weekly picks above the 13 newest starter recipes. Tap **See family recipe** to read a pick or **Save to Menu** to keep your own copy. Tap **Refresh** for an immediate check. The web app also checks at startup, when back online, and every six hours while in use. **Today → Trending** checks for social food trends when opened. Reader feedback refers to the linked originals. Recipes are family adaptations.
+
+### Automatic updates
+
+Three scheduled ChatGPT tasks use the connected GitHub account to publish verified changes to the public `recipe-trends` branch. Times are Pacific. The tasks run outside the app and require continued access to GitHub.
+
+- Monday at 7 AM, the recipe scout looks for up to three additions to `weekly.json`, prioritizing Korean and fusion cooking with firsthand reviews. The feed holds up to 12 picks.
+- Tuesday at 7 AM, the photo check looks for broken links and better matches for similar dishes. Corrections go in `photos.json`. Run `python3 tools/check-photos.py` for a read-only link check. Use `--local` for bundled feeds. Review the dish and attribution before replacing a photo.
+- Friday evening, the trending task researches public social recipes for `trending.json`. These picks reflect evidence from published sources and reader feedback.
+
+The app validates each feed and keeps a local copy for offline use. Files on `main` supply the initial offline editions. These checks send no family records, require no Firebase setup, and do not overwrite saved dishes, favorites or personal photos. Public previews load from the credited publishers and may require an internet connection.
 
 Our family's own digital menu: every dish we love, with recipes, photos and ratings,
 plus a weekly meal plan and a shopping list that makes itself. Simple enough for a

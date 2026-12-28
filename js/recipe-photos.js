@@ -1,3 +1,5 @@
+import { photoUpdate } from "./updates.js";
+
 // Publisher-hosted recipe previews. Each photo links back to its recipe on
 // the detail page. Never write these defaults into a family's saved dishes.
 const previews = new Map([
@@ -30,7 +32,7 @@ const previews = new Map([
   ["sheet-pan-salmon", "https://www.themediterraneandish.com/wp-content/uploads/2025/01/RoastedSalmonWCauli-17-500x500.jpg", "https://www.themediterraneandish.com/sheet-pan-salmon-and-vegetables/"],
   ["chicken-noodle-soup", "https://natashaskitchen.com/wp-content/uploads/2014/09/Chicken-Noodle-Soup-10-500x500.jpg", "https://natashaskitchen.com/chicken-noodle-soup-recipe/"],
   ["flatbread-pizza", "https://sallysbakingaddiction.com/wp-content/uploads/2020/04/homemade-flatbread-pizza-recipe.jpg", "https://sallysbakingaddiction.com/homemade-flatbread-pizza-recipe/"],
-  ["grilled-cheese-soup", "https://cdn.shortpixel.ai/spai2/q_lossless+ret_img+to_auto/www.hungryhuy.com/wp-content/uploads/tomato-soup-1-1-500x500.jpg", "https://www.hungryhuy.com/tomato-soup-grilled-cheese-sandwiches/"],
+  ["grilled-cheese-soup", "https://www.hungryhuy.com/wp-content/uploads/tomato-soup-1-1-500x500.jpg", "https://www.hungryhuy.com/tomato-soup-grilled-cheese-sandwiches/"],
   ["pinwheels", "https://www.budgetbytes.com/wp-content/uploads/2023/02/TurkeyPinwheelside-500x500.jpg", "https://www.budgetbytes.com/turkey-pinwheels/"],
   ["pancakes", "https://www.budgetbytes.com/wp-content/uploads/2025/06/1-Fluffy-Homemade-Pancakes-Front-Butter-and-Syrup-500x500.jpg", "https://www.budgetbytes.com/homemade-pancakes/"],
   ["oatmeal", "https://www.yummytoddlerfood.com/wp-content/uploads/2021/08/oatmeal-with-fruit-in-kids-bowls-500x500.jpg", "https://www.yummytoddlerfood.com/oatmeal-with-fruit/", true],
@@ -323,5 +325,5 @@ const previews = new Map([
 export function recipePreview(dish) {
   if (!dish) return null;
   const key = dish.seedKey || (dish.id?.startsWith("seed-") ? dish.id.slice(5) : "");
-  return previews.get(key) || previews.get(dish.sourceUrl) || null;
+  return photoUpdate(key) || photoUpdate(dish.sourceUrl) || previews.get(key) || previews.get(dish.sourceUrl) || null;
 }
