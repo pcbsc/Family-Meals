@@ -223,10 +223,15 @@ plan can say who asked for what). Nothing else is sent to Claude.
 In Chrome on Android, open [Family Menu](https://pcbsc.github.io/Family-Meals/) and choose **⋮ → Add to Home screen → Install**. A simple shortcut or downloaded HTML file can use the paste option.
 
 1. On a post, tap **Share → More → Family Menu**. If it isn't listed, **Copy link** and go to [Menu → Add](https://pcbsc.github.io/Family-Meals/#/add) → **Paste**.
-2. Add the caption if you have it. Tap **Review & save**, check the name, ingredients and steps, then tap **Save**. Search Menu by dish or source, such as Instagram.
-3. To come back to an unfinished Android share, open **Menu → Add → Waiting to be saved** on the same phone.
+2. On the first Instagram link, tap **Turn on free auto-import**. You can also switch this on or off in **Settings → Instagram recipes** on each phone.
+3. When a Reel includes written recipe details, check the ingredient and step counts. Tap **Check caption** to see the source, then **Review & save** to fix any errors before tapping **Save**.
+4. Search Menu by dish or source, such as Instagram. To return to an unfinished Android share, open **Menu → Add → Waiting to be saved** on the same phone.
 
-This works for free. Links keep the original post. Private posts still require access in the original app. Caption sorting runs on your device. Screenshots are saved as photos. If you configured a Claude key, tapping **Get the recipe with Claude** sends the content for optional paid extraction.
+**How free imports work**
+
+Family Menu processes recipe text included in a share on your device. With auto-import enabled, a link without recipe text triggers a request for the public Instagram caption. Microlink sees your IP address and the post's canonical embed address. The request excludes tracking parameters, Instagram credentials, family data and photos. The switch is local to this browser. Free limits and Instagram availability can prevent lookup. No paid service runs automatically.
+
+If the post is private, uses a redirect token, has no public recipe, or only shows the method in the video, paste the written caption or add missing details by hand. You can still save a link or screenshot. The app doesn't transcribe video or audio. If you configured a Claude key, tapping **Get the recipe with Claude** sends the content for optional paid extraction.
 
 ## Videos
 

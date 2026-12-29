@@ -3,6 +3,7 @@
 import { h, toast, openSheet, confirmSheet, preparePhoto, pickImage, imageForClaude, clearChildren, once } from "../ui.js";
 import { MEALS, CATEGORIES, CUISINES, SPICE, cuisineOf } from "../seed.js";
 import { parseRecipeText, stripStepNumber, cleanLink, findLink } from "../recipe.js";
+import { autoReels, setAutoReels, captionTarget, lookupNotice, parseReelCaption, publicCaption } from "../reels.js";
 import { isVideoLink, videoInfo } from "../video.js";
 import { state, blankDish, saveDish, updateDish, deleteDish, addPhoto, go, redrawScreen, db } from "../store.js";
 import { backHeader, stepper, chip, progressSheet, needKeySheet, dishArt } from "../components.js";
@@ -62,12 +63,94 @@ function shareText(item) {
 
 function readPost(value) {
   const text = value.trim();
-  const raw = findLink(text) || (cleanLink(text) ? text : "");
+  const reel = text.match(/https?:\/\/(?:www\.|m\.)?instagram\.com\/[^\s"'<>]+/i)?.[0];
+  const raw = findLink(reel || text) || (cleanLink(text) ? text : "");
   const url = cleanLink(raw);
   const caption = url ? text.replaceAll(raw, "").trim() : text;
   const video = videoInfo(url);
   const site = video?.siteName || (url ? new URL(url).hostname.replace(/^www\./, "") : "");
   return { url, caption, video, site };
+}
+
+// One request at most per distinct post while typing. A late response must
+// never overwrite an edit, another share, or a different screen.
+function reelReader(reviewButton) {
+  const panel = h("div.reel-reader", { "aria-live": "polite" });
+  let current, timer, controller, parsed;
+  const cache = new Map();
+  function stop() {
+    clearTimeout(timer);
+    controller?.abort();
+    controller = null;
+    reviewButton.textContent = "Review & save";
+  }
+  function showRecipe(recipe, caption, origin) {
+    parsed = recipe;
+    const n = recipe.ingredients.filter(s => !s.endsWith(":")).length;
+    const m = recipe.steps.length;
+    const count = (k, unit) => k + " " + unit + (k === 1 ? "" : "s");
+    const preview = h("details", h("summary", "Check caption"), h("p.reel-caption", caption));
+    panel.replaceChildren(h("strong", n || m ? count(n, "ingredient") + " · " + count(m, "step") : "No written recipe found"),
+      h("p.tip", n && m ? origin + " · Check amounts and times before saving."
+        : (n || m ? (n ? "Steps" : "Ingredients") + " missing. " : "") +
+          "Paste more text above or fill in the gaps when you review. Video and audio aren’t transcribed."), preview);
+  }
+  function unavailable(message, retry) {
+    panel.replaceChildren(h("p.tip", message + " Paste the caption above or keep the original link."));
+    if (retry) panel.append(h("button.btn.soft.small", { onclick: () => fetchPost(current) }, "Try again"));
+  }
+  async function fetchPost(target) {
+    stop();
+    if (!navigator.onLine) return unavailable("You’re offline.", true);
+    reviewButton.textContent = "Save link instead";
+    panel.replaceChildren(h("strong", { role: "status" }, "Reading the public caption…"));
+    const task = controller = new AbortController();
+    const timeout = setTimeout(() => task.abort(), 12000);
+    try {
+      const caption = await publicCaption(target, task.signal);
+      if (controller !== task) return;
+      if (!caption) return unavailable("No public caption was available.", false);
+      cache.set(target, caption);
+      showRecipe(parseReelCaption(caption), caption, "From Instagram");
+    } catch (err) {
+      if (controller !== task) return;
+      unavailable(err.message === "limit" ? "Free lookup limit reached. Try later." :
+        "Couldn’t read this caption for free.", err.message !== "limit");
+    } finally {
+      clearTimeout(timeout);
+      if (controller === task) stop();
+    }
+  }
+  function update({ video, caption }) {
+    const target = captionTarget(video);
+    const local = video?.site === "instagram" ? parseReelCaption(caption) : null;
+    if (local && (local.ingredients.length || local.steps.length)) {
+      stop();
+      current = null;
+      return showRecipe(local, caption, "From shared text");
+    }
+    if (target && current === target) return;
+    stop();
+    parsed = null;
+    current = target;
+    panel.replaceChildren();
+    if (!local) return;
+    if (!target) return unavailable("This is a redirect link. Copy the link from the original Reel.", false);
+    if (cache.has(target)) return showRecipe(parseReelCaption(cache.get(target)), cache.get(target), "From Instagram");
+    if (autoReels()) {
+      reviewButton.textContent = "Save link instead";
+      panel.append(h("p.tip", "Looking for a recipe…"));
+      timer = setTimeout(() => fetchPost(target), 350);
+    } else {
+      panel.append(h("strong", "Get recipes from Reels"),
+        h("p.tip", lookupNotice + " Turn this off in Settings anytime."),
+        h("button.btn.soft.wide", { onclick: () => {
+          if (!setAutoReels(true)) toast("This browser can only read the caption once.");
+          fetchPost(target);
+        } }, "Turn on free auto-import"));
+    }
+  }
+  return { panel, update, stop, recipe: () => parsed };
 }
 
 export async function viewAdd({ params, setCleanup }) {
@@ -77,7 +160,9 @@ export async function viewAdd({ params, setCleanup }) {
   const waiting = inbox.filter(item => item !== shared);
   let photo = shared?.image || null;
   let preview;
-  setCleanup(() => { if (preview) URL.revokeObjectURL(preview); });
+  const reviewButton = h("button.btn.primary.big.wide", { onclick: () => review() }, "Review & save");
+  const reels = reelReader(reviewButton);
+  setCleanup(() => { reels.stop(); if (preview) URL.revokeObjectURL(preview); });
   const attachment = h("div");
   const source = h("div");
   const box = h("textarea.text", {
@@ -86,14 +171,16 @@ export async function viewAdd({ params, setCleanup }) {
     "aria-label": "Link or recipe", oninput: showSource,
   });
   function showSource() {
-    const { url, site } = readPost(box.value);
+    const post = readPost(box.value);
+    const { url, site } = post;
+    reels.update(post);
     clearChildren(source);
     if (!url) return;
     const existing = [...state.dishes.values()].find(d => d.sourceUrl === url);
     source.append(h("p.tip", existing
       ? ["Already saved · ", h("a", { href: "#/dish/" + existing.id }, existing.name)]
       : ["🔗 ", h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, site + " ↗"),
-        " · Add the caption above to include ingredients and steps."]));
+        site === "Instagram" ? "" : " · Add the caption above to include ingredients and steps."]));
   }
   function showPhoto() {
     if (preview) URL.revokeObjectURL(preview);
@@ -120,19 +207,21 @@ export async function viewAdd({ params, setCleanup }) {
   const review = once(async () => {
     const { url, caption, video, site } = readPost(box.value);
     if (!url && !caption && !photo) return toast("Add a link, recipe or screenshot first.", { emoji: "📋" });
+    const recipe = reels.recipe();
+    const sharedText = site === "Instagram" ? parseReelCaption(caption) : null;
     let attached;
     if (photo) {
       try { attached = await preparePhoto(photo); }
       catch { return toast("Couldn’t open that photo. Try a JPG or PNG.", { emoji: "📸" }); }
     }
-    const parsed = parseRecipeText(caption);
+    const parsed = recipe || sharedText || parseRecipeText(caption);
     const sorted = parsed.ingredients.length || parsed.steps.length;
     state.draft = {
       ...blankDish(), ...parsed, servings: parsed.servings || state.settings.servings,
-      name: parsed.name || (site ? site + " recipe" : attached ? "Recipe screenshot" : ""),
+      name: parsed.name || sharedText?.name || (site ? site + " recipe" : attached ? "Recipe screenshot" : ""),
       sourceName: site, sourceUrl: url, videoUrl: video ? url : "",
       notes: caption && !sorted && caption !== parsed.name ? caption : "",
-      confidence: sorted ? "sorted" : url ? "link" : attached ? "photo" : "sorted",
+      confidence: sorted && site === "Instagram" && (!parsed.steps.length || !parsed.ingredients.length) ? "partial" : sorted ? "sorted" : url ? "link" : attached ? "photo" : "sorted",
       sharedId: shared?.id, attached,
     };
     go("#/new?draft=1");
@@ -153,8 +242,7 @@ export async function viewAdd({ params, setCleanup }) {
     h("section.card.add-card",
       h("div.row.wrap", h("h2.grow", shared ? "Shared with you" : "From a post or recipe"),
         h("button.btn.soft.small", { onclick: paste }, "📋 Paste")),
-      box, source, attachment,
-      h("button.btn.primary.big.wide", { onclick: review }, "Review & save"),
+      box, source, reels.panel, attachment, reviewButton,
       state.settings.apiKey ? h("button.btn.soft.wide", { onclick: () => {
         const { url, caption } = readPost(box.value);
         if (!url && !caption && !photo) return toast("Add a link, recipe or screenshot first.");
@@ -201,6 +289,7 @@ const FORM_FIELDS = [
 const DRAFT_BANNERS = {
   guessed: ["🤔", "Claude had to guess some of this", "There wasn't a written recipe, so check the amounts before cooking."],
   sorted: ["📋", "We sorted your recipe", "Check the ingredients and steps, then Save."],
+  partial: ["📋", "Part of the recipe was available", "Check the written details and add anything missing before cooking."],
   link: ["🔗", "Original link attached", "Name the dish and save it now. You can add ingredients and steps later."],
   photo: ["📸", "Photo attached", "Name the dish and save your screenshot. You can type the recipe later."],
   claude: ["✨", "Claude filled this in", "Have a quick look, add a photo if you like, then Save."],

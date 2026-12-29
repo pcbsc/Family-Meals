@@ -1607,3 +1607,10 @@ section.card.leftover-note { background: var(--green-soft); box-shadow: none; }
   .wish-text { font-size: 21px; overflow-wrap: anywhere; }
   .wish-go { width: 44px; height: 44px; }
 }
+
+.reel-reader:not(:empty) {
+  display: grid; gap: 8px; padding: 14px; border-radius: 16px;
+  background: var(--cream, #fff8ee); min-width: 0;
+}
+.reel-reader summary { cursor: pointer; font-weight: 800; }
+.reel-caption { white-space: pre-wrap; max-height: 30dvh; overflow: auto; font-size: 16px; }

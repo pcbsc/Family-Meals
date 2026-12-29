@@ -1626,6 +1626,52 @@ await check("Android's Share menu delivers a post to the app (service worker sha
   await ctx.close();
 });
 
+await check("free Reel lookup is opt-in, automatic and editable on subsequent shares", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const seen = [];
+  await p.route("https://api.microlink.io/**", route => {
+    const post = new URL(route.request().url()).searchParams.get("url");
+    seen.push(post);
+    return route.fulfill({ json: { status: "success", data: { url: post,
+      caption: '<a class="CaptionUsername">creator</a><br>Kimchi rice<br>Ingredients:<br>2 cups rice<br>1 cup kimchi<br>Steps:<br>1. Heat rice.<br>2. Mix &amp; serve.<div class="CaptionComments">View all comments</div>' } } });
+  });
+  await p.goto(BASE);
+  await p.getByText("Let's set up").click();
+  await p.getByText("Next ▶").click();
+  await p.getByText("No thanks").click();
+  await p.locator(".meal-cards").waitFor();
+  async function share(code) {
+    await p.evaluate(async code => {
+      const db = await import("./js/db.js");
+      const id = await db.putSharedItem({ text: "https://www.instagram.com/reel/" + code + "/?igsh=secret" });
+      location.hash = "#/add?shared=1&id=" + id;
+    }, code);
+  }
+  await share("ABCdef");
+  await p.getByText("Turn on free auto-import").waitFor();
+  assert.equal(seen.length, 0);
+  await p.getByText("Turn on free auto-import").click();
+  await p.getByText("2 ingredients · 2 steps").waitFor();
+  await p.goto(BASE + "#/menu");
+  await p.locator(".screen.menu").waitFor();
+  await share("UVWxyz");
+  await p.getByText("2 ingredients · 2 steps").waitFor();
+  assert.deepEqual(seen, ["ABCdef", "UVWxyz"].map(code => "https://www.instagram.com/reel/" + code + "/embed/captioned/"));
+  await p.getByText("Review & save").click();
+  assert.equal(await p.locator(".form-top input").inputValue(), "Kimchi rice");
+  assert.equal(await p.locator(".form textarea").first().inputValue(), "2 cups rice\n1 cup kimchi");
+  assert.equal(await p.locator(".form textarea").nth(1).inputValue(), "Heat rice.\nMix & serve.");
+  await p.getByText("💾 Save").click();
+  await p.locator(".dish-title", { hasText: "Kimchi rice" }).waitFor();
+  await p.goto(BASE + "#/settings");
+  await p.getByRole("switch", { name: "Auto-import on" }).click();
+  await share("Xyznew");
+  await p.getByText("Turn on free auto-import").waitFor();
+  assert.equal(seen.length, 2);
+  await ctx.close();
+});
+
 await browser.close();
 server.close();
 if (failed.length) {

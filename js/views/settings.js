@@ -1,6 +1,7 @@
 // Settings (grown-ups only, behind the PIN if one is set) and the first-run
 // welcome that sets up the family and the starter menu.
 import { h, toast, confirmSheet, downloadFile, clearChildren, openSheet, confetti, once, unlockGrownUp } from "../ui.js";
+import { autoReels, setAutoReels, lookupNotice } from "../reels.js";
 import { dateKey, weekStart } from "../planner.js";
 import { MEALS, AVATARS, STARTER_DISHES, LATEST_STARTER_BATCH } from "../seed.js";
 import { SPICE_LEVELS } from "../recipe.js";
@@ -613,6 +614,16 @@ export async function viewSettings({ params, setCleanup }) {
     ),
 
     cookWayCard(),
+    h("section.card",
+      h("h2", "Instagram recipes"),
+      h("p.muted", "Read ingredients and steps from Reel captions on this phone. " + lookupNotice),
+      h("button.btn.soft.wide", { role: "switch", "aria-checked": String(autoReels()), onclick: (e) => {
+        const on = !autoReels();
+        if (!setAutoReels(on)) return toast("Couldn’t save the setting on this phone.");
+        e.currentTarget.setAttribute("aria-checked", String(on));
+        e.currentTarget.textContent = on ? "Auto-import on" : "Auto-import off";
+      } }, autoReels() ? "Auto-import on" : "Auto-import off"),
+    ),
     paired() ? null : shareConfig() ? shareCard(setCleanup) : h("details", h("summary", "Advanced Firebase sharing"), shareCard(setCleanup)),
 
     h("section.card",
