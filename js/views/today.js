@@ -320,7 +320,7 @@ function grownUpBanners() {
   if (settledIn && (!last || Date.now() - last > month) && Date.now() - (state.settings.backupNudgeAt || 0) > 7 * 24 * 3600 * 1000) {
     out.push(h("section.card.banner",
       h("span.banner-emoji", "💾"),
-      h("div.grow", h("strong", "Time for a backup"), h("p.muted", "Everything lives on this device. A backup file keeps your recipes and photos safe.")),
+      h("div.grow", h("strong", "Time for a backup"), h("p.muted", "Save a copy of your recipes, favorites and photos.")),
       h("div.row",
         h("button.btn.ghost", { onclick: async () => { await saveSettings({ backupNudgeAt: Date.now() }); refresh(); } }, "Later"),
         h("button.btn.soft", {

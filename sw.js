@@ -1,7 +1,7 @@
 // Service worker: keeps the app working without internet, and receives
 // recipes shared from other apps (Android's Share menu → Family Menu).
 // Bump VERSION when the list of app files changes.
-const VERSION = "v22";
+const VERSION = "v23";
 const APP_CACHE = `family-menu-app-${VERSION}`;
 const IMAGE_CACHE = "family-menu-images";
 
@@ -147,7 +147,7 @@ function saveShared(item) {
     req.onsuccess = () => {
       const tx = req.result.transaction("shared", "readwrite");
       tx.objectStore("shared").put(item);
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = () => { req.result.close(); resolve(); };
       tx.onerror = () => reject(tx.error);
     };
   });
@@ -156,15 +156,16 @@ function saveShared(item) {
 async function receiveShare(request) {
   const form = await request.formData();
   const files = form.getAll("image").filter((f) => f && typeof f !== "string" && f.size);
+  const id = self.crypto.randomUUID();
   await saveShared({
-    id: "latest",
+    id,
     at: Date.now(),
     title: String(form.get("title") || ""),
     text: String(form.get("text") || ""),
     url: String(form.get("url") || ""),
     image: files[0] || null,
   });
-  return Response.redirect(new URL("./#/add?shared=1", self.registration.scope).href, 303);
+  return Response.redirect(new URL(`./#/add?shared=1&id=${id}`, self.registration.scope).href, 303);
 }
 
 async function networkFirst(request) {

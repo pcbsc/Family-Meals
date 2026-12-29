@@ -27,6 +27,7 @@
     }
   },
   "shortcuts": [
+    { "name": "Add a recipe", "url": "./#/add", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Favorites", "url": "./#/favorites", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Trending", "url": "./#/trending", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "This week", "url": "./#/week", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },

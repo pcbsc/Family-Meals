@@ -46,6 +46,14 @@ test("TikTok links, with the creator's handle", () => {
   assert.equal(videoInfo("https://www.tiktok.com/@emilymariko"), null, "a profile isn't a video");
 });
 
+test("Instagram share tokens open the original link without creating a false embed", () => {
+  const url = "https://www.instagram.com/share/reel/AnOpaqueToken/?igsh=demo";
+  const link = videoInfo(url);
+  assert.equal(link.siteName, "Instagram");
+  assert.equal(link.watchUrl, url);
+  assert.equal(link.embedUrl, "");
+});
+
 test("Instagram posts and reels", () => {
   const reel = videoInfo("https://www.instagram.com/reel/C8xYz12AbCd/?igsh=abc");
   assert.equal(reel.site, "instagram");

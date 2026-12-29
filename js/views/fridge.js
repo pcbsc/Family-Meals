@@ -44,7 +44,7 @@ export function viewFridge() {
   // Suggestions while typing: everything our dishes use.
   const words = new Set();
   for (const d of dishList()) for (const k of keyIngredients(d)) words.add(k);
-  const input = h("input.text", { placeholder: "Type what we have (like chicken)", "aria-label": "Add what we have", list: "fridge-words", enterkeyhint: "done" });
+  const input = h("input.text", { placeholder: "Add food", "aria-label": "Add what we have", list: "fridge-words", enterkeyhint: "done" });
   const addTyped = () => {
     if (!input.value.trim()) return;
     add(input.value);

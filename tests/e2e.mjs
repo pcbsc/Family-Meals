@@ -602,6 +602,8 @@ await check("TikTok links shared from Android get the caption link too", async (
     };
   }));
   await page.goto(BASE + "#/add?shared=1");
+  assert.equal(calls.length, 0);
+  await page.getByText("Get the recipe").click();
   await page.getByText("Claude had to guess").waitFor();
   const text = calls[0].body.messages[0].content.at(-1).text;
   assert.match(text, /tiktok\.com\/oembed\?url=/);
@@ -1595,6 +1597,32 @@ await check("Android's Share menu delivers a post to the app (service worker sha
   await p.waitForURL(/#\/add\?shared=1/);
   // No Claude key in this browser, so the shared text waits in the paste box.
   await p.waitForFunction(() => document.querySelector(".add textarea")?.value.includes("instagram.com/reel/xyz"));
+  await p.reload();
+  await p.getByText("Review & save").click();
+  assert.equal(await p.locator(".form-top input").inputValue(), "Best kimchi stew");
+  await p.getByText("💾 Save").click();
+  await p.locator(".dish-title", { hasText: "Best kimchi stew" }).waitFor();
+  assert.ok(await p.locator('a[href="https://www.instagram.com/reel/xyz/"]').count());
+  assert.equal(await p.evaluate(async () => (await (await import("./js/db.js")).sharedItems()).length), 0);
+  await p.goto(BASE + "#/add");
+  await p.getByLabel("Link or recipe").fill("Sesame noodles\nIngredients:\n2 cups noodles\nSteps:\n1. Toss.\nhttps://example.org/noodles");
+  await p.getByText("Review & save").click();
+  assert.equal(await p.locator(".form-top input").inputValue(), "Sesame noodles");
+  assert.equal(await p.getByLabel("Ingredients", { exact: false }).first().inputValue(), "2 cups noodles");
+  assert.equal(await p.locator(".form textarea").nth(1).inputValue(), "Toss.");
+  await p.evaluate(async () => {
+    const store = await import("./js/store.js");
+    await store.saveSettings({ onboardedAt: Date.now() - 20 * 86400000, lastBackupAt: null, backupNudgeAt: 0 });
+  });
+  await p.setViewportSize({ width: 320, height: 740 });
+  await p.goto(BASE + "#/today");
+  const backup = p.locator(".card.banner", { hasText: "Time for a backup" });
+  const message = await backup.locator(".grow").boundingBox();
+  assert.ok(message.width > 180);
+  assert.ok((await backup.locator(".row").boundingBox()).y >= message.y + message.height - 1);
+  await p.goto(BASE + "#/settings");
+  await p.locator(".member-row input").first().waitFor();
+  assert.ok(await p.locator(".member-row input").evaluateAll(els => els.every(el => el.clientWidth > 130 && el.scrollWidth <= el.clientWidth)));
   await ctx.close();
 });
 

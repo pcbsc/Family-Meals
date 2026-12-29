@@ -89,6 +89,8 @@ function instagram(u) {
   const host = u.hostname.replace(/^(www|m)\./, "");
   if (host !== "instagram.com") return null;
   const parts = u.pathname.split("/").filter(Boolean);
+  // A share token is not the public post ID. Keep the redirect URL intact.
+  if (parts[0] === "share" && parts[1] && u.protocol === "https:") return linkOnly("instagram", u);
   // instagram.com/p/CODE, /reel/CODE, /reels/CODE, /tv/CODE, or the same after a username.
   const at = parts.findIndex((p) => ["p", "reel", "reels", "tv"].includes(p));
   if (at < 0 || at > 1) return null;

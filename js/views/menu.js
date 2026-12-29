@@ -30,7 +30,7 @@ const FILTERS = [
 function searchText(d) {
   const kinds = (d.categories || []).map((c) => CATEGORIES.find((x) => x.key === c)?.label || c);
   const cuisine = CUISINES.find((c) => c.key === cuisineOf(d))?.label;
-  return [d.name, d.nameKo, d.description, cuisine, ...kinds, ...(d.ingredients || [])].join(" ").toLowerCase();
+  return [d.name, d.nameKo, d.description, d.sourceName, d.sourceUrl, cuisine, ...kinds, ...(d.ingredients || [])].join(" ").toLowerCase();
 }
 
 /**
@@ -138,7 +138,7 @@ export function viewMenu({ params, setCleanup }) {
   const kindsBox = kinds.length > 1 ? kindRow(kinds, kind, (k) => { kind = k; draw(); }) : null;
 
   const search = h("input.search", {
-    type: "search", value: query, placeholder: "Search dishes or ingredients",
+    type: "search", value: query, placeholder: "Dish or ingredient",
     "aria-label": "Search the menu",
     oninput: (e) => { query = e.target.value; draw(); },
   });

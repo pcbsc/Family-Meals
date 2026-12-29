@@ -699,7 +699,7 @@ export async function viewSettings({ params, setCleanup }) {
 
 // ---------- First run ----------
 
-export function viewWelcome() {
+export function viewWelcome({ params }) {
   const body = h("div.welcome-body");
   const stepHello = () => {
     clearChildren(body);
@@ -747,7 +747,7 @@ export function viewWelcome() {
       });
       if (withStarters) await addStarterDishes();
       confetti();
-      go("#/today", { replace: true });
+      go(params.has("shared") ? "#/add?shared=1" : "#/today", { replace: true });
     });
     body.append(
       h("div.step-note", "2 of 2 · Recipes"),

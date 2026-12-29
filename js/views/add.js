@@ -3,7 +3,7 @@
 import { h, toast, openSheet, confirmSheet, preparePhoto, pickImage, imageForClaude, clearChildren, once } from "../ui.js";
 import { MEALS, CATEGORIES, CUISINES, SPICE, cuisineOf } from "../seed.js";
 import { parseRecipeText, stripStepNumber, cleanLink, findLink } from "../recipe.js";
-import { isVideoLink } from "../video.js";
+import { isVideoLink, videoInfo } from "../video.js";
 import { state, blankDish, saveDish, updateDish, deleteDish, addPhoto, go, redrawScreen, db } from "../store.js";
 import { backHeader, stepper, chip, progressSheet, needKeySheet, dishArt } from "../components.js";
 
@@ -22,7 +22,7 @@ function notFoundSheet(problem) {
 let importing = false;
 
 /** Asks Claude to make a recipe card, then opens the form to check and save it. */
-export async function runImport({ url = "", text = "", imageFile = null }) {
+export async function runImport({ url = "", text = "", imageFile = null, sharedId }) {
   if (!state.settings.apiKey) return needKeySheet("Reading recipes");
   if (importing) return;
   importing = true;
@@ -42,7 +42,7 @@ export async function runImport({ url = "", text = "", imageFile = null }) {
     });
     await progress.close();
     if (!result.found) return notFoundSheet(result.problem);
-    state.draft = { ...result.recipe, confidence: result.confidence };
+    state.draft = { ...result.recipe, sharedId, confidence: result.confidence };
     go("#/new?draft=1");
   } catch (err) {
     await progress.close();
@@ -52,61 +52,125 @@ export async function runImport({ url = "", text = "", imageFile = null }) {
   }
 }
 
-export async function viewAdd({ params }) {
-  const hasKey = !!state.settings.apiKey;
-  let pasted = "";
+// Keep links separate from captions. Android may repeat a URL in all three fields.
+function shareText(item) {
+  const link = findLink(item.url) || findLink(item.text) || findLink(item.title);
+  const parts = [item.title, item.text].map(v => (v || "").replaceAll(link, "").trim())
+    .filter(v => v && !/^(reel|instagram|instagram reel|tiktok|youtube|check out this (post|reel) on instagram[.!]?)$/i.test(v));
+  return [...new Set([...parts, link])].filter(Boolean).join("\n");
+}
+
+function readPost(value) {
+  const text = value.trim();
+  const raw = findLink(text) || (cleanLink(text) ? text : "");
+  const url = cleanLink(raw);
+  const caption = url ? text.replaceAll(raw, "").trim() : text;
+  const video = videoInfo(url);
+  const site = video?.siteName || (url ? new URL(url).hostname.replace(/^www\./, "") : "");
+  return { url, caption, video, site };
+}
+
+export async function viewAdd({ params, setCleanup }) {
+  const inbox = await db.sharedItems();
+  const shared = params.get("shared") && (params.has("id")
+    ? inbox.find(item => item.id === params.get("id")) : inbox[0]);
+  const waiting = inbox.filter(item => item !== shared);
+  let photo = shared?.image || null;
+  let preview;
+  setCleanup(() => { if (preview) URL.revokeObjectURL(preview); });
+  const attachment = h("div");
+  const source = h("div");
   const box = h("textarea.text", {
-    rows: 3,
-    placeholder: "Paste a link (Instagram, TikTok, a website) or the recipe",
-    "aria-label": "Link or recipe",
-    oninput: (e) => (pasted = e.target.value),
+    rows: 4, value: shared ? shareText(shared) : "",
+    placeholder: "Paste a link, caption or recipe",
+    "aria-label": "Link or recipe", oninput: showSource,
   });
-
-  if (params.get("shared")) {
-    const shared = await db.takeSharedItem();
-    if (shared) {
-      const all = [shared.title, shared.text, shared.url].filter(Boolean).join("\n");
-      const found = findLink(shared.url || all);
-      const caption = all.replace(found, "").trim();
-      if (hasKey) {
-        setTimeout(() => runImport({ url: found, text: caption.length > 30 ? caption : "", imageFile: shared.image }), 50);
-      } else {
-        pasted = all;
-        box.value = all;
-      }
-    }
+  function showSource() {
+    const { url, site } = readPost(box.value);
+    clearChildren(source);
+    if (!url) return;
+    const existing = [...state.dishes.values()].find(d => d.sourceUrl === url);
+    source.append(h("p.tip", existing
+      ? ["Already saved · ", h("a", { href: "#/dish/" + existing.id }, existing.name)]
+      : ["🔗 ", h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, site + " ↗"),
+        " · Add the caption above to include ingredients and steps."]));
   }
+  function showPhoto() {
+    if (preview) URL.revokeObjectURL(preview);
+    clearChildren(attachment);
+    if (!photo) return;
+    preview = URL.createObjectURL(photo);
+    attachment.append(h("div.row.wrap", h("img.pending-photo", { src: preview, alt: "Shared screenshot" }),
+      h("button.btn.soft.small", { onclick: () => { photo = null; showPhoto(); } }, "Remove photo")));
+  }
+  showSource();
+  showPhoto();
 
-  // One box for both: a link goes to Claude to read; recipe text is tidied by Claude, or
-  // (without a Claude key) sorted into ingredients and steps right here.
-  const go_ = () => {
-    const text = pasted.trim();
-    if (!text) return toast("Paste a link or a recipe first.", { emoji: "📋" });
-    const url = findLink(text);
-    const rest = text.replace(url, "").trim();
-    if (hasKey) return runImport({ url, text: url && rest.length <= 30 ? "" : text });
-    if (url && rest.length <= 30) {
-      if (!isVideoLink(url)) return needKeySheet("Reading links");
-      // Without Claude a video link can't become a recipe, but it can still be the dish's video.
-      state.draft = { ...blankDish(), sourceUrl: url, videoUrl: cleanLink(url), confidence: "video" };
-      return go("#/new?draft=1");
+  const paste = async () => {
+    try {
+      const value = (await navigator.clipboard.readText()).trim();
+      if (!value) throw new Error("Empty");
+      box.value = [box.value.trim(), value].filter(Boolean).join("\n");
+      showSource();
+    } catch {
+      box.focus();
+      toast("Press and hold in the box, then tap Paste.", { emoji: "📋" });
     }
-    const r = parseRecipeText(text);
-    state.draft = { ...blankDish(), ...r, servings: r.servings || state.settings.servings, sourceUrl: url, confidence: "sorted" };
-    if (isVideoLink(url)) state.draft.videoUrl = cleanLink(url);
+  };
+  const review = once(async () => {
+    const { url, caption, video, site } = readPost(box.value);
+    if (!url && !caption && !photo) return toast("Add a link, recipe or screenshot first.", { emoji: "📋" });
+    let attached;
+    if (photo) {
+      try { attached = await preparePhoto(photo); }
+      catch { return toast("Couldn’t open that photo. Try a JPG or PNG.", { emoji: "📸" }); }
+    }
+    const parsed = parseRecipeText(caption);
+    const sorted = parsed.ingredients.length || parsed.steps.length;
+    state.draft = {
+      ...blankDish(), ...parsed, servings: parsed.servings || state.settings.servings,
+      name: parsed.name || (site ? site + " recipe" : attached ? "Recipe screenshot" : ""),
+      sourceName: site, sourceUrl: url, videoUrl: video ? url : "",
+      notes: caption && !sorted && caption !== parsed.name ? caption : "",
+      confidence: sorted ? "sorted" : url ? "link" : attached ? "photo" : "sorted",
+      sharedId: shared?.id, attached,
+    };
     go("#/new?draft=1");
+  });
+  const choosePhoto = async () => {
+    const file = await pickImage();
+    if (file) { photo = file; showPhoto(); box.scrollIntoView({ block: "center" }); }
+  };
+  const discard = async id => {
+    if (!await confirmSheet("Remove this unsaved share?", { yes: "Remove", danger: true })) return;
+    await db.removeSharedItem(id);
+    if (shared?.id === id) go("#/add", { replace: true });
+    else redrawScreen();
   };
 
   return h("div.screen.add",
     backHeader("➕ Add a dish", { back: "#/menu" }),
     h("section.card.add-card",
-      box,
-      h("button.btn.primary.big.wide", { onclick: go_ }, hasKey ? "✨ Get the recipe" : "➡️ Next"),
-      h("p.tip", "📲 Or in Instagram or TikTok, tap ", h("strong", "Share"), " → ", h("strong", "Family Menu"), "."),
+      h("div.row.wrap", h("h2.grow", shared ? "Shared with you" : "From a post or recipe"),
+        h("button.btn.soft.small", { onclick: paste }, "📋 Paste")),
+      box, source, attachment,
+      h("button.btn.primary.big.wide", { onclick: review }, "Review & save"),
+      state.settings.apiKey ? h("button.btn.soft.wide", { onclick: () => {
+        const { url, caption } = readPost(box.value);
+        if (!url && !caption && !photo) return toast("Add a link, recipe or screenshot first.");
+        runImport({ url, text: caption, imageFile: photo, sharedId: shared?.id });
+      } }, "✨ Get the recipe with Claude") : null,
+      shared ? h("button.btn.ghost", { onclick: () => discard(shared.id) }, "Discard share")
+        : h("p.tip", "In Instagram, tap ", h("strong", "Share → More → Family Menu"), ". If it’s missing, copy the link and paste it here."),
     ),
+    waiting.length ? h("section.card.add-card", h("h2", "Waiting to be saved"),
+      waiting.map(item => h("div.row",
+        h("a.grow", { href: "#/add?shared=1&id=" + encodeURIComponent(item.id) },
+          shareText(item).slice(0, 80) || "Shared photo"),
+        h("button.round", { "aria-label": "Discard share", onclick: () => discard(item.id) }, "✕")))) : null,
     h("div.add-choices",
-      h("button.add-choice", { onclick: async () => { const f = await pickImage(); if (f) runImport({ imageFile: f }); } },
-        h("span.add-emoji", "📸"), "Photo of a recipe"),
+      h("button.add-choice", { onclick: choosePhoto },
+        h("span.add-emoji", "📸"), "Photo or screenshot"),
       h("button.add-choice", { onclick: () => { state.draft = null; go("#/new"); } },
         h("span.add-emoji", "✍️"), "Write our own recipe"),
       h("button.add-choice", { onclick: () => go("#/discover") },
@@ -137,7 +201,8 @@ const FORM_FIELDS = [
 const DRAFT_BANNERS = {
   guessed: ["🤔", "Claude had to guess some of this", "There wasn't a written recipe, so check the amounts before cooking."],
   sorted: ["📋", "We sorted your recipe", "Check the ingredients and steps, then Save."],
-  video: ["📺", "The video is attached", "Give the dish a name, add the ingredients and steps if you like, then Save."],
+  link: ["🔗", "Original link attached", "Name the dish and save it now. You can add ingredients and steps later."],
+  photo: ["📸", "Photo attached", "Name the dish and save your screenshot. You can type the recipe later."],
   claude: ["✨", "Claude filled this in", "Have a quick look, add a photo if you like, then Save."],
 };
 
@@ -156,7 +221,7 @@ export function viewEdit({ match, params }) {
   const formKey = existing ? existing.id : "new";
   if (draft) unsaved.delete("new");
   const kept = unsaved.get(formKey);
-  const entry = kept || { f: structuredClone(existing || { ...blankDish(), ...(draft || {}) }), pendingPhotos: [] };
+  const entry = kept || { f: structuredClone(existing || { ...blankDish(), ...(draft || {}) }), pendingPhotos: draft?.attached ? [draft.attached] : [] };
   const { f, pendingPhotos } = entry;
   const touch = () => unsaved.set(formKey, entry);
   const pendingWrap = h("div.row.wrap", pendingPhotos.map((p) => h("img.pending-photo", { src: URL.createObjectURL(p.thumb), alt: "New photo" })));
@@ -261,6 +326,7 @@ export function viewEdit({ match, params }) {
       saved = await saveDish(fields);
       for (const p of pendingPhotos) await addPhoto(saved.id, p);
     }
+    if (f.sharedId) await db.removeSharedItem(f.sharedId);
     unsaved.delete(formKey);
     state.draft = null;
     const linkNote = (typedLink && !f.sourceUrl ? " (The link didn't look like a web address, so it was left out.)" : "")
@@ -315,7 +381,8 @@ export function viewEdit({ match, params }) {
         onclick: async () => {
           if (!(await confirmSheet(`Delete ${existing.name} from our menu? Its photos go too.`, { yes: "Delete", danger: true }))) return;
           await deleteDish(existing.id);
-          unsaved.delete(formKey);
+          if (f.sharedId) await db.removeSharedItem(f.sharedId);
+    unsaved.delete(formKey);
           toast(`${existing.name} was deleted.`, { emoji: "🗑️" });
           go("#/menu", { replace: true });
         },

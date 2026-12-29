@@ -220,17 +220,13 @@ plan can say who asked for what). Nothing else is sent to Claude.
 
 ## Sharing recipes from Instagram or TikTok
 
-After the app is installed (step 2), Android lists it in the **Share** menu:
+In Chrome on Android, open [Family Menu](https://pcbsc.github.io/Family-Meals/) and choose **⋮ → Add to Home screen → Install**. A simple shortcut or downloaded HTML file can use the paste option.
 
-1. In Instagram or TikTok, open the post and tap **Share** (the paper airplane or arrow).
-2. Choose **Family Menu**. If you don't see it, tap **More** or **Other apps**.
-3. Claude reads the post, finds the creator's written recipe if there is one, and
-   opens the recipe form so you can check it, add a photo and tap **Save**.
+1. On a post, tap **Share → More → Family Menu**. If it isn't listed, **Copy link** and go to [Menu → Add](https://pcbsc.github.io/Family-Meals/#/add) → **Paste**.
+2. Add the caption if you have it. Tap **Review & save**, check the name, ingredients and steps, then tap **Save**. Search Menu by dish or source, such as Instagram.
+3. To come back to an unfinished Android share, open **Menu → Add → Waiting to be saved** on the same phone.
 
-If the recipe only exists in the video, Claude rebuilds it from the caption and says
-it had to guess, so check the amounts. If a post is private, copy its caption or take a
-screenshot and share or paste that instead. Screenshots can be shared straight to
-Family Menu too.
+This works for free. Links keep the original post. Private posts still require access in the original app. Caption sorting runs on your device. Screenshots are saved as photos. If you configured a Claude key, tapping **Get the recipe with Claude** sends the content for optional paid extraction.
 
 ## Videos
 

@@ -391,7 +391,7 @@ export function viewShop({ params, setCleanup }) {
       ));
     }
 
-    const input = h("input.text", { placeholder: "Add something (milk, paper towels…)", "aria-label": "Add something to the list", enterkeyhint: "done" });
+    const input = h("input.text", { placeholder: "Add an item", "aria-label": "Add something to the list", enterkeyhint: "done" });
     const addExtra = async () => {
       const text = input.value.trim().slice(0, 80);
       if (!text) return;

@@ -199,20 +199,28 @@ function openInbox() {
 /** The Android app puts things from the Share menu here too. */
 export async function putSharedItem(item) {
   const db = await openInbox();
+  const id = newId("app-");
   const tx = db.transaction("shared", "readwrite");
-  tx.objectStore("shared").put({ id: `app-${Date.now()}`, at: Date.now(), ...item });
+  tx.objectStore("shared").put({ ...item, id, at: Date.now() });
   await done(tx);
+  db.close();
+  return id;
 }
 
-export async function takeSharedItem() {
+// Pending shares survive interrupted imports, even when several arrive at once.
+export async function sharedItems() {
   const db = await openInbox();
   const items = await result(db.transaction("shared").objectStore("shared").getAll());
-  if (!items.length) return null;
-  const latest = items.sort((a, b) => b.at - a.at)[0];
+  db.close();
+  return items.sort((a, b) => b.at - a.at);
+}
+
+export async function removeSharedItem(id) {
+  const db = await openInbox();
   const tx = db.transaction("shared", "readwrite");
-  tx.objectStore("shared").clear();
+  tx.objectStore("shared").delete(id);
   await done(tx);
-  return latest;
+  db.close();
 }
 
 // Apply a peer snapshot and its record versions together. Queue the transaction

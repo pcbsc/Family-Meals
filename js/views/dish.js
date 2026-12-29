@@ -298,6 +298,7 @@ export function viewDish({ match }) {
   const current = () => state.dishes.get(found.id) || found;
   const dish = found;
   const methodLink = !dish.steps.length && cleanLink(dish.sourceUrl);
+  const bookmark = methodLink && !dish.ingredients.length;
   let servings = servingsMemory.get(dish.id) || dish.servings || state.settings.servings || 4;
   const checked = new Set();
   const list = h("ul.ingredients");
@@ -327,6 +328,7 @@ export function viewDish({ match }) {
     });
     stepList.append(dish.steps.length
       ? h("ol.steps", dish.steps.map((s, i) => h("li", h("span.step-body", shown.step(s), shown.stepNotes[i] ? h("span.step-note", shown.stepNotes[i]) : null))))
+      : bookmark ? h("p.muted", "Open the original post or edit this dish to add steps.")
       : methodLink ? h("p", "Cooking steps are online. ", h("a", { href: methodLink, target: "_blank", rel: "noopener noreferrer" }, "View full recipe ↗"))
       : h("p.muted", "No steps yet."));
     const tips = [...shown.tips.map(shown.step), dish.notes ? shown.step(dish.notes) : ""].filter(Boolean);
@@ -376,7 +378,7 @@ export function viewDish({ match }) {
     ),
     familyFaces(dish),
     methodLink ? h("a.btn.cook.big.wide", { href: methodLink, target: "_blank", rel: "noopener noreferrer" },
-      "Open cooking steps ↗") : h("button.btn.cook.big.wide.cook-kids", { onclick: () => go(`#/cook/${dish.id}?s=${servings}`) }, icon("chef-kids"), "Cook together"),
+      bookmark ? "Open original post ↗" : "Open cooking steps ↗") : h("button.btn.cook.big.wide.cook-kids", { onclick: () => go(`#/cook/${dish.id}?s=${servings}`) }, icon("chef-kids"), "Cook together"),
     videoCard(dish),
     h("section.card",
       h("div.section-head",
