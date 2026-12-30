@@ -62,6 +62,25 @@ plus a weekly meal plan and a shopping list that makes itself. Simple enough for
   It counts dishes, not milligrams, and isn't medical advice. While it's on, **Use our favorites**
   leans the same way and serves **Multigrain Rice (japgokbap)** with Korean dinners that don't come
   with rice or noodles. Each phone gets its own reminder; the switch is shared through Our home.
+- **🍲 Cook once, eat for days** (on unless you turn it off in Settings › Meals): like a Korean
+  bapsang, **Use our favorites** cooks a Korean soup once and serves it as 🍱 leftovers at up to
+  2 more dinners within 3 days, and a banchan comes back a day or two later (namul 1 day,
+  braised or stir-fried 2), within the storage guide's fridge times. The first day cooks a bigger
+  batch, and leftovers aren't bought again. Take the pot off and its leftovers go too.
+- **🥗 Mom & Dad's diets** (Settings): a switch for each of 8 diets with published evidence:
+  Mediterranean (PREDIMED, AHA), heart-healthy DASH (the DASH trial, NIH, AHA 2021), lower-carb
+  (Korea's 2022 obesity/diabetes/hypertension consensus, DIETFITS), lower-fat (DIETFITS, KSSO
+  2022), high-protein (a 2012 meta-analysis), faster weight loss (500–1,000 calories less a day,
+  per KSSO 2020; faster only with a doctor, as in DiRECT), vegetarian (Academy of Nutrition and
+  Dietetics) and cholesterol-lowering (the Portfolio diet). While one is on, Fill plans a
+  separate plate for the grown-ups you pick at breakfast, lunch and dinner, fitting every diet
+  that's on, often the family's own dish when it fits. The plate is sized for them, the family
+  meal for everyone else, and both go on the shopping list. **Why these diets** shows each one's
+  evidence with links, and why the "military" diet, time-restricted eating, very-low-calorie
+  diets and the MIND diet aren't in the app. Kids are never put on a diet. It reads ingredient
+  lists, can't count calories, and isn't medical advice. Six recipes were added for the diets:
+  Korean Bapsang's grilled mackerel and tofu bibimbap, cauliflower-rice bibimbap bowls,
+  soy-milk overnight oats from a registered dietitian, and two Skinnytaste egg breakfasts.
 - **Menu**: all our dishes as picture tiles. Swipe the flag buttons to see one kind of food
   (🇰🇷 Korean, 🇺🇸 American, 🇮🇹 Italian, 🇲🇽 Mexican, 🇨🇳 Chinese, 🇯🇵 Japanese, 🇮🇳 Indian,
   🇹🇭 Thai, 🫒 Mediterranean). Each dish has servings you can change (the ingredients

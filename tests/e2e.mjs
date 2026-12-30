@@ -1772,6 +1772,97 @@ await check("Balance Check: off until switched on, a report every two weeks with
   await ctx.close();
 });
 
+await check("Mom & Dad's diets: a switch for each, with sources; Fill plans their own plates; cook-once leftovers stay linked", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  await p.goto(BASE);
+  await p.getByText("Let's set up").click();
+  await p.getByText("Next ▶").click();
+  await p.getByText("No thanks").click();
+  await p.locator(".meal-cards").waitFor();
+  await p.evaluate(async () => {
+    const store = await import("./js/store.js");
+    if (store.state.dishes.size < 20) await store.addStarterDishes();
+  });
+  const settings = () => p.evaluate(async () => (await import("./js/store.js")).state.settings);
+  await p.goto(BASE + "#/settings");
+  await p.getByText("🥗 Mom & Dad's diets").waitFor();
+  assert.equal(await p.locator(".diet-card .diet-row").count(), 8);
+  const protein = p.getByRole("switch", { name: /High-protein/ });
+  assert.equal(await protein.getAttribute("aria-checked"), "false");
+  await protein.click();
+  await p.locator('.diet-card .diet-row[aria-checked="true"]', { hasText: "High-protein" }).waitFor();
+  assert.deepEqual((await settings()).diet.on, ["highProtein"]);
+  // The research screen: every diet with its evidence and links, and the crash diets explained.
+  await p.getByRole("button", { name: "Why these diets (the research)" }).click();
+  await p.locator(".diets .balance-line").first().waitFor();
+  assert.equal(await p.locator(".diets .balance-line").count(), 8);
+  assert.ok(await p.locator(".diets .balance-cite a").count() >= 10);
+  await p.getByText("The \"military\" or \"army\" diet", { exact: false }).waitFor();
+  await p.getByText("not medical advice", { exact: false }).waitFor();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "fits a narrow phone");
+  // Fill: the family's meals, and a plate for the grown-ups that fits the diet, sized for 2.
+  await p.goto(BASE + "#/week");
+  await p.getByRole("button", { name: "✨ Fill our week" }).click();
+  await p.getByText("Use our favorites").click();
+  await p.locator(".toast", { hasText: "for Mom & Dad" }).waitFor();
+  const plan = await p.evaluate(async () => {
+    const store = await import("./js/store.js");
+    const { dietFits, DIETS } = await import("./js/diets.js");
+    const { dateKey } = await import("./js/planner.js");
+    const today = dateKey(new Date());
+    const diet = DIETS.filter((d) => d.key === "highProtein");
+    const all = store.state.settings.servings || 4;
+    return [...store.state.plan.values()].filter((s) => s.date >= today && ["breakfast", "lunch", "dinner"].includes(s.meal) && store.enabledMeals().some((m) => m.key === s.meal))
+      .map((s) => ({
+        id: s.id,
+        plate: (s.dietItems || []).map((i) => ({ fits: dietFits(store.state.dishes.get(i.dishId), diet, s.meal), servings: i.servings })),
+        family: s.items.filter((i) => !i.leftover && !i.feeds).map((i) => i.servings),
+        all,
+      }));
+  });
+  assert.ok(plan.length && plan.every((s) => s.plate.length === 1 && s.plate[0].fits && s.plate[0].servings === 2), JSON.stringify(plan));
+  assert.ok(plan.every((s) => s.family.every((n) => n === Math.max(1, s.all - 2))), JSON.stringify(plan));
+  await p.locator(".slot-diet", { hasText: "🥗 Mom & Dad:" }).first().waitFor();
+  // Take a plate off: the family meal is for everyone again, and Undo puts it back.
+  const spot = plan.find((s) => s.family.length);
+  const [date, meal] = spot.id.split("|");
+  await p.evaluate(async ([date, meal]) => (await import("./js/views/week.js")).slotSheet(date, meal), [date, meal]);
+  await p.getByText("🥗 Mom & Dad's plate").waitFor();
+  await p.getByRole("button", { name: /^Take .* off Mom & Dad's plate$/ }).click();
+  const undo = p.locator(".toast", { hasText: "taken off Mom & Dad's plate" }).getByRole("button", { name: "Undo" });
+  await undo.waitFor();
+  const off = await p.evaluate(async (id) => (await import("./js/store.js")).state.plan.get(id), spot.id);
+  assert.ok(!off.dietItems && off.items.filter((i) => !i.leftover && !i.feeds).every((i) => i.servings === spot.all), JSON.stringify(off));
+  await undo.click();
+  await p.waitForFunction(async (id) => (await import("./js/store.js")).state.plan.get(id)?.dietItems?.length === 1, spot.id);
+  // Cook once: a pot for two dinners. Take the pot off and its leftovers go too; Undo brings both back.
+  const linked = await p.evaluate(async () => {
+    const store = await import("./js/store.js");
+    const { dateKey, addDays } = await import("./js/planner.js");
+    const soup = [...store.state.dishes.values()].find((d) => d.name === "Doenjang Jjigae");
+    const d1 = dateKey(addDays(new Date(), 20));
+    const d2 = dateKey(addDays(new Date(), 21));
+    await store.setPlannedItems(d1, "dinner", [{ dishId: soup.id, feeds: [`${d2}|dinner`] }]);
+    await store.setPlannedItems(d2, "dinner", [{ dishId: soup.id, leftover: true, from: `${d1}|dinner` }]);
+    const pot = store.getSlot(d1, "dinner").items[0].servings;
+    const snap = store.snapshotSlots([[d1, "dinner"]]);
+    const spots = snap.map((x) => `${x.key}|${x.meal}`);
+    await store.saveSlot({ ...store.getSlot(d1, "dinner"), items: [] });
+    const gone = !store.getSlot(d2, "dinner");
+    await store.restoreSlots(snap);
+    const back = store.getSlot(d2, "dinner")?.items?.[0]?.leftover === true;
+    // Leftovers off: the pot cooks for one dinner.
+    await store.saveSlot({ ...store.getSlot(d2, "dinner"), items: [] });
+    const after = store.getSlot(d1, "dinner").items[0];
+    return { pot, all: store.state.settings.servings || 4, spots, gone, back, after };
+  });
+  assert.equal(linked.pot, linked.all * 2);
+  assert.ok(linked.spots.length === 2 && linked.gone && linked.back, JSON.stringify(linked));
+  assert.ok(!linked.after.feeds && linked.after.servings === linked.all, JSON.stringify(linked.after));
+  await ctx.close();
+});
+
 await check("free Reel lookup is opt-in, then fills in pasted Reel links by itself", async () => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: "block" });
   const p = await ctx.newPage();

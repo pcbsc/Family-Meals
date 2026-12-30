@@ -442,7 +442,7 @@ async function joining() {
   const dishes = rows.find(([s]) => s === "dishes")[1];
   const keep = new Set(favorites.map((d) => d.id));
   for (const slot of state.plan.values()) {
-    for (const item of slot.items || []) keep.add(item.dishId);
+    for (const item of [...(slot.items || []), ...(slot.dietItems || [])]) keep.add(item.dishId);
     for (const id of slot.choices || []) keep.add(id);
   }
   for (const shop of state.shopping.values()) for (const item of shop.recipes || []) keep.add(item.dishId);

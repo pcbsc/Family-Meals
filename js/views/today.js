@@ -3,11 +3,12 @@
 import { h, confetti, toast, prettyDate, once, openSheet, confirmSheet } from "../ui.js";
 import { dateKey, addDays } from "../planner.js";
 import {
-  state, enabledMeals, getSlot, slotDishes, saveSlot, setSlotDishes, go, refresh, saveSettings, members, stickersFor,
+  state, enabledMeals, getSlot, slotDishes, dietDishes, saveSlot, setSlotDishes, go, refresh, saveSettings, members, stickersFor,
   dishList, foodWarnings, braveFoods, braveKind, triesOf, TRIES_PER_FOOD, updateDish, addToFreezer, leftoversForLunch, lunchInTheWay,
 } from "../store.js";
 import { grownUp, dishArt, dishTile, wishFlow, pickDishes, icon, mealIcon, rateRows, braveBite } from "../components.js";
 import { balanceBanner } from "./balance.js";
+import { dietPeople } from "../diets.js";
 import { findRecipe } from "./menu.js";
 import { slotSheet } from "./week.js";
 import { usedUp, leftoverNote } from "./dish.js";
@@ -79,6 +80,12 @@ function mealIdea(date, meal) {
   );
 }
 
+/** "🥗 Mom & Dad: Salmon Bowl", when the grown-ups have their own plate. */
+function dietLine(slot) {
+  const plate = dietDishes(slot);
+  return plate.length ? h("span.meal-diet", `🥗 ${dietPeople(state.settings, members()).label}: ${plate.map((i) => i.dish.name).join(" + ")}`) : null;
+}
+
 /** The next meal, big. */
 function mealCard(date, meal) {
   const slot = getSlot(dateKey(date), meal.key);
@@ -107,8 +114,9 @@ function mealCard(date, meal) {
         h("span.meal-label", mealIcon(meal), meal.label),
         h("span.meal-name", first.dish.name),
         badge || items.length > 1
-          ? h("span.meal-more", badge, items.length > 1 ? "with " + items.slice(1).map((i) => i.dish.name).join(", ") : "")
+          ? h("span.meal-more", badge, items.length > 1 ? "with " + items.slice(1).map((i) => i.dish.name + (i.leftover ? " (leftovers)" : "")).join(", ") : "")
           : null,
+        dietLine(slot),
       ),
     ),
     changeBtn(date, meal),
@@ -132,6 +140,7 @@ function mealRow(date, meal) {
       items.length
         ? h("span.meal-name", items.map((i) => i.dish.name).join(" + "))
         : h("span.meal-empty", kidsChoosing ? "🧒 Kids are choosing" : "➕ Pick"),
+      items.length ? dietLine(slot) : null,
     ),
     items.length ? null : h("span.meal-row-go", { "aria-hidden": "true" }, "›"),
   );

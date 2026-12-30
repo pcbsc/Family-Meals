@@ -8,6 +8,7 @@ import { SPICE_LEVELS } from "../recipe.js";
 import { state, saveSettings, addStarterDishes, addNewStarters, loadAll, go, refresh, db, cookPrefs } from "../store.js";
 import { grownUp, backHeader, stepper, chip, icon } from "../components.js";
 import { balanceCard } from "./balance.js";
+import { dietCard } from "./diets.js";
 import { shareConfig, validSetup, newFamilyId, joinLink, parseJoin, startList, readList, forgetToken } from "../share.js";
 import { switchMode, onlineSync, pairPhones, paired, invite, readInvite, watchPair, reconnect, disconnectPair } from "../pair.js";
 import { startHome, joinHome, syncNow, homeStatus, onHomeStatus } from "../home.js";
@@ -612,10 +613,19 @@ export async function viewSettings({ params, setCleanup }) {
       h("span.field-label", "Usually cooking for (people)"),
       stepper(s.servings, { max: 20, label: "Servings", onchange: (n) => saveSettings({ servings: n }) }),
       h("span.field-label", "Our week starts on"), weekRow,
+      h("span.field-label", "Cook once, eat for days"),
+      h("p.muted.small", "Fill our week cooks a Korean soup once and has it again at up to 2 more dinners in the next 3 days, and banchan comes back the next day. Leftovers aren't bought twice."),
+      h("button.btn.soft.wide", { role: "switch", "aria-checked": String(s.cookOnce !== false), onclick: async (e) => {
+        const on = state.settings.cookOnce === false;
+        await saveSettings({ cookOnce: on });
+        e.currentTarget.setAttribute("aria-checked", String(on));
+        e.currentTarget.textContent = on ? "Cook once: on" : "Cook once: off";
+      } }, s.cookOnce !== false ? "Cook once: on" : "Cook once: off"),
     ),
 
     cookWayCard(),
     balanceCard(),
+    dietCard(),
     h("section.card",
       h("h2", "Instagram recipes"),
       h("p.muted", "Read ingredients and steps from Reel captions on this phone. " + lookupNotice),

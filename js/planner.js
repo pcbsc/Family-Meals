@@ -1,6 +1,7 @@
 // Dates and the no-AI planner ("Fill with favorites"). Pure functions, so the
 // unit tests can run them in Node.
 import { keyIngredients, haveCovers, aisleFor } from "./recipe.js";
+import { leftoversFor } from "./storage.js";
 
 export function dateKey(date) {
   const d = new Date(date);
@@ -107,7 +108,7 @@ function balanceFor(dish, date, week) {
   return w;
 }
 
-function weightFor(dish, recentIds, { meal, date } = {}) {
+export function weightFor(dish, recentIds, { meal, date } = {}) {
   let w = 1;
   // School and work mornings need a quick breakfast; save pancakes for the weekend.
   if (meal === "breakfast" && date) {
@@ -123,7 +124,7 @@ function weightFor(dish, recentIds, { meal, date } = {}) {
   return Math.max(0.05, w);
 }
 
-function pick(candidates, weights, random) {
+export function pick(candidates, weights, random) {
   const total = weights.reduce((a, b) => a + b, 0);
   let r = random() * total;
   for (let i = 0; i < candidates.length; i++) {
@@ -134,6 +135,21 @@ function pick(candidates, weights, random) {
 }
 
 const REPEATS_ALLOWED = { breakfast: 2, lunch: 1, dinner: 1, snack: 3 };
+
+// ---------- Cook once, eat for days ----------
+
+/** Soups and stews (jjigae, guk, tang): cooked once, they keep in the fridge for days. */
+export function isSoup(dish) {
+  return leftoversFor(dish)?.key === "soups-stews";
+}
+
+/** How many days a cooked dish keeps in the fridge, by the storage guide (the low end). */
+export function keepDays(dish) {
+  const f = leftoversFor(dish)?.fridge;
+  return f?.unit === "days" ? f.min : 1;
+}
+
+const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / (24 * 3600 * 1000));
 
 // ---------- A short shopping list ----------
 
@@ -185,6 +201,11 @@ export function dishHasVegetable(dish) {
   return hasVegetable(keyIngredients(dish));
 }
 
+/** How many different vegetables and fruits a dish has (onion, garlic and herbs don't count). */
+export function vegetableCount(dish) {
+  return [...keyIngredients(dish)].filter((n) => aisleFor(n) === "produce" && !NOT_A_VEGETABLE.test(n)).length;
+}
+
 /**
  * Fills empty slots with dishes the family likes, without AI.
  * dishes: menu; empty: [{date, meal}] to fill; wishes: [{dishId}];
@@ -199,14 +220,14 @@ export function dishHasVegetable(dish) {
  */
 // A main that comes with its own rice, noodles, bread or rice cakes doesn't get a bowl of rice.
 // "Rice, for serving" is the bowl of rice itself, so it doesn't count.
-const OWN_STARCH = /\brice\b(?! (vinegar|wine|syrup|flour))|noodle|ramen|ramyeon|udon|somen|spaghetti|pasta|macaroni|tortilla|bread|\bbuns?\b|tteok|dumpling|mandu|wonton/i;
+const OWN_STARCH = /(?<!cauliflower )\brice\b(?! (vinegar|wine|syrup|flour))|noodle|ramen|ramyeon|udon|somen|spaghetti|pasta|macaroni|fettuccine|linguine|penne|rigatoni|ziti|fusilli|farfalle|rotini|orzo|lasagna|gnocchi|couscous|tortilla|bread|\bbuns?\b|tteok|dumpling|mandu|wonton/i;
 const FOR_SERVING = /\b(for|to) serv(e|ing)\b|\boptional\b/i;
 export function hasOwnStarch(dish) {
   return (dish.ingredients || []).some((line) => OWN_STARCH.test(line) && !FOR_SERVING.test(line));
 }
 
 export function fillWithFavorites({
-  dishes, empty, wishes = [], recentIds = new Set(), planned = [], have = [], nudge = null, rice = null, random = Math.random,
+  dishes, empty, wishes = [], recentIds = new Set(), planned = [], have = [], nudge = null, rice = null, cookOnce = false, random = Math.random,
   cuisineOf = (d) => d.cuisine || ((d.categories || []).includes("korean") ? "korean" : ""),
 }) {
   const used = {};
@@ -228,6 +249,10 @@ export function fillWithFavorites({
   // Rice isn't a banchan: it only comes with dinner when there's a rice dish to serve.
   const banchan = dishes.filter((d) => (d.categories || []).includes("side") && !d.categories.includes("rice") && cuisineOf(d) === "korean");
   const sidesUsed = {};
+  // Cook once, eat for days: a Korean soup to go with dinners, and what's still in the fridge.
+  const soups = cookOnce ? dishes.filter((d) => cuisineOf(d) === "korean" && isSoup(d) && !hasOwnStarch(d) &&
+    (d.meals?.length ? d.meals.includes("dinner") : true)) : [];
+  const open = { soup: null, side: null };
   const wishQueue = wishes.map((w) => w.dishId).filter((id) => dishes.some((d) => d.id === id));
   for (const { date, meal } of empty) {
     const fits = dishes.filter((d) => (d.meals?.length ? d.meals.includes(meal) : meal === "dinner"));
@@ -251,25 +276,74 @@ export function fillWithFavorites({
     used[chosen.id] = (used[chosen.id] || 0) + 1;
     cart.add(needs.get(chosen.id));
     sofar.push({ date, meal, dish: chosen });
-    const slot = { date, meal, dishId: chosen.id };
+    const slot = { date, meal, dishId: chosen.id, items: [{ dishId: chosen.id }] };
+    const here = slotId(date, meal);
+    // Something cooked earlier this week, still good: it's leftovers tonight (nothing to buy).
+    const reuse = (kind, dish) => {
+      const o = open[kind];
+      if (!o || (dish && o.dish.id !== dish.id) || o.uses >= o.most || daysBetween(o.date, date) > o.days) return null;
+      o.uses++;
+      o.item.feeds.push(here);
+      sofar.push({ date, meal, dish: o.dish });
+      slot.items.push({ dishId: o.dish.id, leftover: true, from: o.spot });
+      return o.dish;
+    };
+    const cook = (kind, dish, most) => {
+      const item = { dishId: dish.id, feeds: [] };
+      open[kind] = { dish, date, spot: here, item, uses: 1, most, days: Math.min(2, keepDays(dish) - 1) };
+      return item;
+    };
     if (meal === "dinner") {
       week.push({ date, traits: dinnerTraits(chosen) });
+      const korean = cuisineOf(chosen) === "korean";
       // Rice and a banchan with a Korean main (not with a side dish, a soup on its own is fine too).
       const isMain = !(chosen.categories || []).includes("side");
-      const sides = banchan.filter((b) => b.id !== chosen.id);
-      if (isMain && cuisineOf(chosen) === "korean" && sides.length) {
-        const fewest = Math.min(...sides.map((b) => sidesUsed[b.id] || 0));
-        const fresh = sides.filter((b) => (sidesUsed[b.id] || 0) === fewest);
-        const side = pick(fresh, fresh.map((b) => weightFor(b, recentIds)), random);
-        sidesUsed[side.id] = (sidesUsed[side.id] || 0) + 1;
-        cart.add(needs.get(side.id));
-        sofar.push({ date, meal, dish: side });
-        slot.sideId = side.id;
+      if (cookOnce && isMain && korean) {
+        if (isSoup(chosen)) {
+          // A soup that keeps is tonight's main, and the soup for the next dinners.
+          const o = open.soup;
+          const spent = !o || o.uses >= o.most || daysBetween(o.date, date) > o.days;
+          if (spent && !hasOwnStarch(chosen)) slot.items[0] = cook("soup", chosen, 3);
+        } else {
+          const left = reuse("soup");
+          if (left) slot.soupId = left.id;
+          else if (soups.length) {
+            const pool = soups.filter((d) => d.id !== chosen.id);
+            const best = pool.map((d) => [d, weightFor(d, recentIds) * shopping(d) * (nudge ? nudge(d, { meal, date, sofar }) : 1) * 0.5 ** (used[d.id] || 0)])
+              .sort((a, b) => b[1] - a[1]).slice(0, SHORTLIST);
+            if (best.length) {
+              const soup = pick(best.map(([d]) => d), best.map(([, w]) => w), random);
+              used[soup.id] = (used[soup.id] || 0) + 1;
+              cart.add(needs.get(soup.id));
+              sofar.push({ date, meal, dish: soup });
+              slot.items.push(cook("soup", soup, 3));
+              slot.soupId = soup.id;
+            }
+          }
+        }
       }
-      if (isMain && rice && cuisineOf(chosen) === "korean" && !hasOwnStarch(chosen)) {
+      const sides = banchan.filter((b) => b.id !== chosen.id);
+      if (isMain && korean && sides.length) {
+        const left = cookOnce ? reuse("side") : null;
+        if (left) slot.sideId = left.id;
+        else {
+          const fewest = Math.min(...sides.map((b) => sidesUsed[b.id] || 0));
+          const fresh = sides.filter((b) => (sidesUsed[b.id] || 0) === fewest);
+          const side = pick(fresh, fresh.map((b) => weightFor(b, recentIds)), random);
+          sidesUsed[side.id] = (sidesUsed[side.id] || 0) + 1;
+          cart.add(needs.get(side.id));
+          sofar.push({ date, meal, dish: side });
+          slot.sideId = side.id;
+          // Banchan keeps a day or two (crispy ones don't).
+          if (cookOnce && !dinnerTraits(side).fried) slot.items.push(cook("side", side, 2));
+          else slot.items.push({ dishId: side.id });
+        }
+      }
+      if (isMain && rice && korean && !hasOwnStarch(chosen)) {
         cart.add(needs.get(rice.id));
         sofar.push({ date, meal, dish: rice });
         slot.riceId = rice.id;
+        slot.items.push({ dishId: rice.id });
       }
     }
     result.push(slot);

@@ -5,10 +5,12 @@ import { MEALS, cuisineOf } from "../seed.js";
 import { dateKey, fromKey, addDays, weekStart, weekDays, fillWithFavorites, storeItems, isFavorite, suggestDishes, weekCalendar } from "../planner.js";
 import { keyIngredients } from "../recipe.js";
 import { balanceNudge, balanceRice } from "../balance.js";
+import { activeDiets, dietSettings, dietPeople, dietFits, dietWeight, fillDietPlates } from "../diets.js";
 import {
   state, enabledMeals, getSlot, slotDishes, saveSlot, setSlotDishes, saveDish, dishList, members, memberById,
   removeWish, restoreWish, wishLabel, planHistory, go, refresh, snapshotSlots, snapshotDays, restoreSlots, moveSlot, moveSpots, planLeftovers,
   freezer, planFromFreezer, cookPrefs, lunchInTheWay, copyWeek, saveSettings, haveNames, safeForAll,
+  dietDishes, setDietPlate, setPlannedItems,
 } from "../store.js";
 import { grownUp, dishArt, pickDishes, stepper, chip, progressSheet, needKeySheet, icon } from "../components.js";
 
@@ -33,6 +35,9 @@ function changed(message, snapshot, emoji = "🔄", alsoUndo = null) {
 }
 
 const itemBadge = (item) => (item.leftover ? " 🍱" : item.fromFreezer ? " 🧊" : "");
+const dayName = (spot, style = "long") => prettyDate(fromKey(spot.split("|")[0]), { weekday: style });
+/** "Leftovers from Monday's dinner" (cooked once this week), or from yesterday. */
+const leftoverText = (item) => (item.from ? `Leftovers from ${dayName(item.from)}'s ${item.from.split("|")[1]}` : "Leftovers from yesterday");
 
 /** Everything you can do with one meal spot: swap, move, leftovers, freezer, kids' choice. */
 export function slotSheet(dayKey, meal) {
@@ -54,7 +59,8 @@ export function slotSheet(dayKey, meal) {
           ),
           h("div.slot-info",
             h("span.slot-dish-name", item.dish.name, itemBadge(item),
-              item.leftover ? h("span.muted.block.small", "Leftovers from yesterday") : null,
+              item.leftover ? h("span.muted.block.small", leftoverText(item)) : null,
+              item.feeds?.length ? h("span.muted.block.small", `Cooking extra: it's leftovers on ${item.feeds.map((f) => dayName(f, "short")).join(" and ")} too`) : null,
               item.fromFreezer ? h("span.muted.block.small", "From the freezer") : null,
               item.extraFor ? h("span.muted.block.small", "Making extra for tomorrow's lunch") : null),
             h("div.slot-servings",
@@ -123,6 +129,9 @@ export function slotSheet(dayKey, meal) {
           }, dishArt(d, { className: "art-idea" }), h("span.idea-name", d.name)))),
         ));
       }
+
+      const plate = dietPlate(dayKey, meal, slot, draw, close);
+      if (plate) body.append(plate);
 
       // Move it to another day this week (swapping with whatever is there).
       if (items.length || choices.length) {
@@ -235,13 +244,85 @@ function slotRow(day, meal) {
   const key = dateKey(day);
   const slot = getSlot(key, meal.key);
   const items = slotDishes(slot);
+  const plate = dietDishes(slot);
   const choices = slot?.choices?.length || 0;
+  const dietLine = plate.length
+    ? h("span.slot-diet", `🥗 ${dietPeople(state.settings, members()).label}: ${plate.map((i) => i.dish.name).join(" + ")}`)
+    : null;
   return h(`button.slot-row${items.length ? ".filled" : ""}`, { style: { "--meal": meal.color }, onclick: () => slotSheet(key, meal.key) },
     h("span.slot-meal", { title: meal.label }, meal.emoji),
     items.length
-      ? [dishArt(items[0].dish, { className: "art-xs" }), h("span.slot-names", items.map((i) => i.dish.name + itemBadge(i)).join(" + "))]
-      : h("span.slot-empty", choices ? `🧒 Kids choose (${choices})` : `+ ${meal.label}`),
+      ? [dishArt(items[0].dish, { className: "art-xs" }), h("span.slot-names", items.map((i) => i.dish.name + itemBadge(i)).join(" + "), dietLine)]
+      : h("span.slot-empty", choices ? `🧒 Kids choose (${choices})` : `+ ${meal.label}`, dietLine),
   );
+}
+
+// ---------- The grown-ups' diet plate ----------
+
+let plateShown = new Set();
+
+/** A few dishes that fit every diet that's on, for this meal (best fits first, a little shuffled). */
+function plateIdeas(meal, exclude) {
+  const diets = activeDiets(state.settings);
+  const fits = dishList().filter((d) => safeForAll(d) && !exclude.has(d.id) && dietFits(d, diets, meal));
+  const ranked = fits.map((d) => [d, dietWeight(d, diets) * (0.6 + Math.random() * 0.8) * (isFavorite(d) ? 1.5 : 1)])
+    .sort((a, b) => b[1] - a[1]).map(([d]) => d);
+  let next = ranked.filter((d) => !plateShown.has(d.id)).slice(0, 4);
+  if (next.length < 4 && plateShown.size) {
+    plateShown = new Set();
+    next = ranked.slice(0, 4);
+  }
+  for (const d of next) plateShown.add(d.id);
+  return next;
+}
+
+/** The "Mom & Dad's plate" part of a meal's sheet: what's on it, and ideas that fit the diets. */
+function dietPlate(dayKey, meal, slot, draw, close) {
+  const diets = activeDiets(state.settings);
+  const plate = dietDishes(slot);
+  const dietMeal = diets.length && dietSettings(state.settings).meals.includes(meal);
+  if (!plate.length && !dietMeal) return null;
+  const who = dietPeople(state.settings, members());
+  const section = h("section.stack.diet-plate",
+    h("div.section-head", h("h3", `🥗 ${who.label}'s plate`)),
+    diets.length ? h("p.muted.small", diets.map((d) => `${d.emoji} ${d.name}`).join(" · ")) : null,
+  );
+  for (const item of plate) {
+    section.append(h("div.slot-item",
+      h("button.slot-dish", { onclick: async () => { await close(); go(`#/dish/${item.dish.id}`); } }, dishArt(item.dish, { className: "art-slot" })),
+      h("div.slot-info", h("span.slot-dish-name", item.dish.name, h("span.muted.block.small", `For ${item.servings} · the family meal is for the others`))),
+      h("button.icon-btn", {
+        "aria-label": `Take ${item.dish.name} off ${who.label}'s plate`,
+        onclick: async () => {
+          const snap = snapshotSlots([[dayKey, meal]]);
+          await setDietPlate(dayKey, meal, dietDishes(getSlot(dayKey, meal)).filter((i) => i.dishId !== item.dishId).map((i) => i.dishId));
+          changed(`${item.dish.name} was taken off ${who.label}'s plate.`, snap, "🗑️");
+          draw();
+        },
+      }, "✕"),
+    ));
+  }
+  if (!plate.length) section.append(h("p.muted.small", `${who.label} have the family meal. Pick a plate that fits the diet:`));
+  if (dietMeal) {
+    const ideas = plateIdeas(meal, new Set(plate.map((i) => i.dishId)));
+    if (ideas.length) {
+      section.append(
+        h("div.idea-row", ideas.map((d) => h("button.idea", {
+          "aria-label": `${plate.length ? "Swap the plate for" : "Plan"} ${d.name} for ${who.label}`,
+          onclick: async () => {
+            const snap = snapshotSlots([[dayKey, meal]]);
+            await setDietPlate(dayKey, meal, [d.id]);
+            changed(`${d.name} for ${who.label}.`, snap, "🥗");
+            draw();
+          },
+        }, dishArt(d, { className: "art-idea" }), h("span.idea-name", d.name)))),
+        h("button.more-ideas", { onclick: () => draw() }, icon("dice"), "More plate ideas"),
+      );
+    } else {
+      section.append(h("p.muted.small", "Nothing on the menu fits every diet that's on for this meal. Try turning one off, or add a recipe that fits."));
+    }
+  }
+  return section;
 }
 
 // ---------- Fill & plan ----------
@@ -260,9 +341,20 @@ function emptySlots(days, meals, { includePast = false } = {}) {
   return out;
 }
 
+/** The meal spots from today on that should have a diet plate and don't yet. */
+function plateSpots(days) {
+  if (!activeDiets(state.settings).length) return [];
+  const today = dateKey(new Date());
+  const meals = dietSettings(state.settings).meals.filter((k) => enabledMeals().some((m) => m.key === k));
+  return days.map(dateKey).filter((k) => k >= today)
+    .flatMap((date) => meals.map((meal) => ({ date, meal })))
+    .filter(({ date, meal }) => !dietDishes(getSlot(date, meal)).length);
+}
+
 async function fillFavoritesNow(days) {
   const empty = emptySlots(days, enabledMeals());
-  if (!empty.length) return toast("Every spot is already filled!", { emoji: "👍" });
+  const spots = plateSpots(days);
+  if (!empty.length && !spots.length) return toast("Every spot is already filled!", { emoji: "👍" });
   if (!state.dishes.size) return toast("Add some dishes to the menu first.", { emoji: "📖" });
   const recentIds = new Set(planHistory(10).keys());
   const wishes = state.wishes.filter((w) => w.dishId);
@@ -274,16 +366,30 @@ async function fillFavoritesNow(days) {
   const menu = dishList().filter(safeForAll);
   const nudge = state.settings.balanceCheck ? balanceNudge : null;
   const rice = state.settings.balanceCheck ? balanceRice(menu) : null;
-  const picks = fillWithFavorites({ dishes: menu, empty, wishes, recentIds, planned, have, nudge, rice, cuisineOf });
-  for (const p of picks) await setSlotDishes(p.date, p.meal, [p.dishId, p.sideId, p.riceId].filter(Boolean));
+  const cookOnce = state.settings.cookOnce !== false;
+  const picks = fillWithFavorites({ dishes: menu, empty, wishes, recentIds, planned, have, nudge, rice, cookOnce, cuisineOf });
+  for (const p of picks) await setPlannedItems(p.date, p.meal, p.items);
+  // The grown-ups' diet plates, sharing the week's shopping.
+  const diets = activeDiets(state.settings);
+  const familyItems = picks.flatMap((p) => p.items.map((i) => ({ date: p.date, meal: p.meal, dishId: i.dishId, leftover: i.leftover })));
+  const plates = fillDietPlates({ dishes: menu, spots, diets, planned: [...planned, ...familyItems], have, recentIds });
+  for (const p of plates) await setDietPlate(p.date, p.meal, [p.dishId]);
   const chosen = new Set(picks.map((p) => p.dishId));
   const granted = wishes.filter((w) => chosen.has(w.dishId));
   for (const w of granted) await removeWish(w.id);
   confetti(["🎲", "⭐", "🍚", "🥕"]);
   // The picks share ingredients, so say how short the shopping is.
-  const weekDishes = [...planned.map((p) => p.dishId), ...picks.flatMap((p) => [p.dishId, p.sideId, p.riceId])].map((id) => state.dishes.get(id)).filter(Boolean);
+  const weekDishes = [...planned.map((p) => p.dishId), ...picks.flatMap((p) => p.items.map((i) => i.dishId)), ...plates.map((p) => p.dishId)]
+    .map((id) => state.dishes.get(id)).filter(Boolean);
   const toBuy = storeItems(weekDishes, have);
-  changed(`Filled ${picks.length} meals. They share ingredients, so about ${toBuy} thing${toBuy === 1 ? "" : "s"} to buy.`, snap, "🎲", async () => { for (const w of granted) await restoreWish(w); });
+  const who = dietPeople(state.settings, members()).label;
+  const plateText = !spots.length ? ""
+    : plates.length === spots.length ? ` ${plates.length} plate${plates.length === 1 ? "" : "s"} for ${who}.`
+    : ` ${plates.length} of ${spots.length} plates for ${who}: nothing on the menu fits ${diets.map((d) => d.name).join(" + ")} for the rest.`;
+  const leftovers = picks.flatMap((p) => p.items).filter((i) => i.leftover).length;
+  const filled = (picks.length ? `Filled ${picks.length} meal${picks.length === 1 ? "" : "s"}.` : "Meals were already planned.") +
+    (leftovers ? ` 🍱 ${leftovers} dish${leftovers === 1 ? " is" : "es are"} leftovers, cooked once.` : "");
+  changed(`${filled}${plateText} They share ingredients, so about ${toBuy} thing${toBuy === 1 ? "" : "s"} to buy.`, snap, "🎲", async () => { for (const w of granted) await restoreWish(w); });
   refresh();
 }
 
@@ -622,7 +728,7 @@ async function addToCalendar(days) {
       date: d,
       meal: "dinner",
       title: `🍽️ ${items.map((i) => i.dish.name).join(" + ")}`,
-      detail: [main.leftover ? "Leftovers from yesterday" : main.fromFreezer ? "From the freezer" : minutes ? `Takes about ${minutesText(minutes)}` : "", "From Family Menu"].filter(Boolean).join("\n"),
+      detail: [main.leftover ? leftoverText(main) : main.fromFreezer ? "From the freezer" : minutes ? `Takes about ${minutesText(minutes)}` : "", "From Family Menu"].filter(Boolean).join("\n"),
     });
   }
   if (!entries.length) return toast("No dinners planned from today on.", { emoji: "📆" });

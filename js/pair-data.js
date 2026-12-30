@@ -7,7 +7,7 @@ const key = (...parts) => JSON.stringify(parts);
 const pick = (obj, fields) => Object.fromEntries(fields.split(" ")
   .filter((f) => obj[f] !== undefined).map((f) => [f, obj[f]]));
 const fields = "id seedKey name nameKo emoji description meals categories cuisine servings prepMinutes cookMinutes spicy ingredients steps sourceName sourceUrl videoUrl";
-const itemFields = "dishId servings leftover extraFor fromFreezer";
+const itemFields = "dishId servings leftover extraFor fromFreezer feeds from";
 const wishFields = "dishId text memberId createdAt";
 const date = /^\d{4}-\d{2}-\d{2}$/;
 const safe = (s) => typeof s === "string" && s.length > 0 && s.length <= 512 && !Object.hasOwn(Object.prototype, s);
@@ -16,8 +16,9 @@ export function sharedValues(s) {
   const values = new Map();
   for (const d of s.dishes.values()) if (isFavorite(d)) values.set(key("fav", d.id), true);
   for (const p of s.plan.values()) {
-    if (p.items?.length || p.choices?.length) values.set(key("plan", p.id), {
+    if (p.items?.length || p.dietItems?.length || p.choices?.length) values.set(key("plan", p.id), {
       date: p.date, meal: p.meal, items: p.items.map(i => pick(i, itemFields)), choices: p.choices || [],
+      ...(p.dietItems?.length ? { dietItems: p.dietItems.map(i => pick(i, itemFields)) } : {}),
     });
   }
   for (const w of s.shopping.values()) {
@@ -58,12 +59,16 @@ export function cardsFor(s, rows) {
     if (kind === "recipe") ids.add(sub);
     if (kind === "wish" && v.dishId) ids.add(v.dishId);
     if (kind === "plan") {
-      for (const i of v.items) ids.add(i.dishId);
+      for (const i of [...v.items, ...(v.dietItems || [])]) ids.add(i.dishId);
       for (const i of v.choices) ids.add(i);
     }
   }
   return [...ids].map(id => s.dishes.get(id)).filter(Boolean).map(d => pick(d, fields));
 }
+
+// A dish cooked once for several meals names them ("2026-01-05|dinner"); its leftovers name where they're from.
+const spot = (x) => typeof x === "string" && /^\d{4}-\d{2}-\d{2}\|(breakfast|lunch|dinner|snack)$/.test(x);
+const okLinks = (i) => (i.feeds == null || (Array.isArray(i.feeds) && i.feeds.length <= 7 && i.feeds.every(spot))) && (i.from == null || spot(i.from));
 
 function valid(kind, id, sub, v) {
   if (!safe(id)) return false;
@@ -71,7 +76,8 @@ function valid(kind, id, sub, v) {
   if (kind === "have") return v === null || (typeof v?.name === "string" && normalizeItemName(v.name) === id && Number.isFinite(v.at));
   if (kind === "plan") return /^\d{4}-\d{2}-\d{2}\|(breakfast|lunch|dinner|snack)$/.test(id) &&
     (v === null || (typeof v?.date === "string" && slotId(v.date, v.meal) === id && Array.isArray(v.items) &&
-      v.items.every(i => safe(i?.dishId)) && Array.isArray(v.choices) && v.choices.every(safe)));
+      v.items.every(i => safe(i?.dishId) && okLinks(i)) && Array.isArray(v.choices) && v.choices.every(safe) &&
+      (v.dietItems == null || (Array.isArray(v.dietItems) && v.dietItems.every(i => safe(i?.dishId))))));
   if (kind === "wish") return v === null || (Number.isFinite(v?.createdAt) &&
     (v.dishId == null || safe(v.dishId)) && (v.text == null || (typeof v.text === "string" && v.text.length <= 300)) &&
     (v.memberId == null || safe(v.memberId)) && !!(v.dishId || v.text));
@@ -115,7 +121,7 @@ export function merge(s, cfg, incoming, cards) {
       const d = v ? ensure(id) : (writes.dishes.get(id) || s.dishes.get(id));
       if (d) writes.dishes.set(id, { ...d, favorite: !!v, hideFavorite: !v });
     } else if (kind === "plan") {
-      for (const i of v?.items || []) ensure(i.dishId);
+      for (const i of [...(v?.items || []), ...(v?.dietItems || [])]) ensure(i.dishId);
       for (const i of v?.choices || []) ensure(i);
       writes.plan.set(id, v ? { ...v, id, updatedAt: at } : null);
     } else if (kind === "wish") {

@@ -7,7 +7,7 @@ import { h, toast, clearChildren, prettyDate } from "../ui.js";
 import { buildGroceryList, AISLES, haveCovers, normalizeItemName, aisleFor } from "../recipe.js";
 import { dateKey, fromKey, addDays, weekStart, weekDays } from "../planner.js";
 import {
-  state, getSlot, slotDishes, shoppingFor, saveShopping, saveSettings, cookPrefs, ourLines, go, db, haveItems, addHave, removeHave,
+  state, getSlot, slotDishes, dietDishes, shoppingFor, saveShopping, saveSettings, cookPrefs, ourLines, go, db, haveItems, addHave, removeHave,
 } from "../store.js";
 import { shareConfig, readList, writeList, queueList, flushList, startList, tickId, extraId } from "../share.js";
 import { MEALS } from "../seed.js";
@@ -28,7 +28,9 @@ function weekItems(start, shop, { onlyAhead }) {
   for (const day of weekDays(start)) {
     if (onlyAhead && dateKey(day) < today) continue;
     for (const m of MEALS) {
-      for (const item of slotDishes(getSlot(dateKey(day), m.key))) {
+      const slot = getSlot(dateKey(day), m.key);
+      // The grown-ups' diet plate is shopped for too.
+      for (const item of [...slotDishes(slot), ...dietDishes(slot)]) {
         if (item.leftover || item.fromFreezer) continue;
         planned.push({ dish: item.dish, servings: item.servings });
       }

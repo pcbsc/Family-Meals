@@ -5,6 +5,7 @@ import { MEALS, STARTER_DISHES, LATEST_STARTER_BATCH, MILD_TIPS, startersToAdd, 
 import { dateKey, fromKey, addDays, slotId, averageRating, weekStart } from "./planner.js";
 import { cookedLines, normalizeItemName, aisleFor, foodsIn } from "./recipe.js";
 import { foodFor, keepsDays } from "./storage.js";
+import { dietPeople } from "./diets.js";
 
 const FOOD_NOTES = "Our kids like some spice (our 7-year-old loves spicy food). Keep a mild way to make spicy dishes.";
 const CUISINE_MIX = "Mostly Korean home cooking, Korean-American and Korean fusion favorites (like bulgogi tacos and kimchi quesadillas), plus some American, Italian and Mexican family dinners. Kid-friendly, with healthy choices.";
@@ -403,10 +404,40 @@ export function slotDishes(slot) {
   return (slot?.items || []).map((i) => ({ ...i, dish: state.dishes.get(i.dishId) })).filter((i) => i.dish);
 }
 
+/** The grown-ups' diet plate in a meal spot (kept apart from the family's items). */
+export function dietDishes(slot) {
+  return (slot?.dietItems || []).map((i) => ({ ...i, dish: state.dishes.get(i.dishId) })).filter((i) => i.dish);
+}
+
+/** How many people the diet plate is for, and how many eat the family meal. */
+export function dietServings(slot = null) {
+  const all = state.settings.servings || 4;
+  const dieters = Math.min(all, dietPeople(state.settings, members()).count);
+  const on = slot ? !!slot.dietItems?.length : true;
+  return { dieters, family: on ? Math.max(1, all - dieters) : all };
+}
+
+/**
+ * Sets (or with no dishes, takes off) the grown-ups' diet plate. The family's
+ * own dishes are resized for everyone else, and back when the plate comes off.
+ */
+export async function setDietPlate(date, meal, dishIds) {
+  const key = typeof date === "string" ? date : dateKey(date);
+  const slot = getSlot(key, meal) || { date: key, meal, items: [], choices: [] };
+  const { dieters } = dietServings();
+  const before = dietServings(slot).family;
+  const dietItems = dishIds.map((dishId) => ({ dishId, servings: dieters }));
+  const after = dietServings({ dietItems }).family;
+  const items = before === after ? slot.items : slot.items.map((i) => (i.fromFreezer ? i
+    : { ...i, servings: Math.max(1, Math.round(((i.servings || before) * after) / before)) }));
+  return saveSlot({ ...slot, date: key, meal, items, dietItems });
+}
+
 export async function saveSlot(slot) {
   const full = { items: [], choices: [], ...slot, id: slotId(slot.date, slot.meal), updatedAt: Date.now() };
   const before = state.plan.get(full.id) || null;
-  if (!full.items.length && !full.choices.length && !full.rated) {
+  if (!full.dietItems?.length) delete full.dietItems;
+  if (!full.items.length && !full.dietItems && !full.choices.length && !full.rated) {
     state.plan.delete(full.id);
     await db.remove("plan", full.id);
     await keepLeftoversInStep(before, null);
@@ -431,6 +462,26 @@ async function keepLeftoversInStep(before, after) {
   const stays = (i) => now.some((n) => n.dishId === i.dishId && (n.extraFor || "") === (i.extraFor || "") && !!n.leftover === !!i.leftover);
   for (const item of before.items || []) {
     if (stays(item)) continue;
+    // Cooked once for several meals: those meals lose the leftovers too.
+    for (const spot of item.feeds || []) {
+      const [day, m] = spot.split("|");
+      const later = getSlot(day, m);
+      const left = (later?.items || []).filter((i) => !(i.leftover && i.from === before.id && i.dishId === item.dishId));
+      if (later && left.length !== later.items.length) await saveSlot({ ...later, items: left });
+    }
+    // Leftovers taken off: the meal they came from cooks less.
+    if (item.leftover && item.from) {
+      const [day, m] = item.from.split("|");
+      const cooked = getSlot(day, m);
+      const source = cooked?.items?.find((i) => i.dishId === item.dishId && i.feeds?.includes(before.id));
+      if (source) {
+        const feeds = source.feeds.filter((f) => f !== before.id);
+        const servings = Math.max(1, (source.servings || 2) - (item.servings || 1));
+        const { feeds: _, ...rest } = source;
+        await saveSlot({ ...cooked, items: cooked.items.map((i) => (i === source ? (feeds.length ? { ...rest, feeds, servings } : { ...rest, servings }) : i)) });
+      }
+      continue;
+    }
     if (item.extraFor) {
       const lunch = getSlot(item.extraFor, "lunch");
       const left = (lunch?.items || []).filter((i) => !(i.leftover && i.dishId === item.dishId));
@@ -459,7 +510,10 @@ export function snapshotSlots(spots) {
     add(key, meal);
     for (const i of getSlot(key, meal)?.items || []) {
       if (i.extraFor) add(i.extraFor, "lunch");
-      if (i.leftover) add(shiftKey(key, -1), "dinner");
+      if (i.leftover && !i.from) add(shiftKey(key, -1), "dinner");
+      for (const spot of [...(i.feeds || []), i.from].filter(Boolean)) add(...spot.split("|"));
+      // The other meals the same pot feeds.
+      if (i.from) for (const spot of getSlot(...i.from.split("|"))?.items?.find((x) => x.dishId === i.dishId)?.feeds || []) add(...spot.split("|"));
     }
   }
   return [...all.values()].map(([key, meal]) => ({ key, meal, slot: structuredClone(getSlot(key, meal) || null) }));
@@ -498,11 +552,13 @@ export async function moveSlot(fromKey, toKey, meal) {
   const from = getSlot(fromKey, meal) || { items: [], choices: [] };
   const to = getSlot(toKey, meal) || { items: [], choices: [] };
   // Leftovers moved to another day aren't leftovers any more: that lunch gets bought for.
-  const retarget = (items, day) => (items || []).map(({ leftover, ...i }) => (i.extraFor ? { ...i, extraFor: shiftKey(day, 1) } : i));
+  // A pot cooked for several meals is cooked for one again.
+  const retarget = (items, day) => (items || []).map(({ leftover, from, feeds, ...i }) => (i.extraFor ? { ...i, extraFor: shiftKey(day, 1) }
+    : feeds?.length ? { ...i, servings: Math.max(1, Math.round((i.servings || 2) / (1 + feeds.length))) } : i));
   const moved = retarget(from.items, toKey);
   const back = retarget(to.items, fromKey);
-  await saveSlot({ date: toKey, meal, items: moved, choices: from.choices || [] });
-  await saveSlot({ date: fromKey, meal, items: back, choices: to.choices || [] });
+  await saveSlot({ date: toKey, meal, items: moved, dietItems: from.dietItems, choices: from.choices || [] });
+  await saveSlot({ date: fromKey, meal, items: back, dietItems: to.dietItems, choices: to.choices || [] });
   for (const item of [...moved, ...back]) {
     if (item.extraFor) await putLeftoverLunch(item.extraFor, item.dishId, Math.max(1, Math.round((item.servings || 2) / 2)));
   }
@@ -552,8 +608,14 @@ export async function copyWeek(fromStart, toStart) {
     for (const m of MEALS) {
       const from = getSlot(fromDay, m.key);
       if (!slotDishes(from).length || slotDishes(getSlot(toDay, m.key)).length) continue;
-      const items = from.items.map(({ fromFreezer, ...i }) => (i.extraFor ? { ...i, extraFor: shiftKey(i.extraFor, days) } : i));
-      await saveSlot({ date: toDay, meal: m.key, items, choices: [] });
+      const shiftSpot = (spot) => { const [d, m2] = spot.split("|"); return slotId(shiftKey(d, days), m2); };
+      const items = from.items.map(({ fromFreezer, ...i }) => ({
+        ...i,
+        ...(i.extraFor ? { extraFor: shiftKey(i.extraFor, days) } : {}),
+        ...(i.feeds ? { feeds: i.feeds.map(shiftSpot) } : {}),
+        ...(i.from ? { from: shiftSpot(i.from) } : {}),
+      }));
+      await saveSlot({ date: toDay, meal: m.key, items, dietItems: from.dietItems, choices: [] });
       copied++;
     }
   }
@@ -565,6 +627,29 @@ export async function copyWeek(fromStart, toStart) {
     if (lunch?.items?.some((x) => x.leftover && !dinnerBefore?.items?.some((d) => d.dishId === x.dishId && d.extraFor === day))) {
       state.plan.set(lunch.id, { ...lunch, items: lunch.items.map(({ leftover, ...x }) => x) });
       await db.put("plan", state.plan.get(lunch.id));
+    }
+    // Cook-once leftovers whose pot didn't come along are bought for; a pot whose leftovers didn't come cooks less.
+    for (const m of MEALS) {
+      const spot = getSlot(day, m.key);
+      if (!spot?.items?.some((x) => x.from || x.feeds)) continue;
+      const items = spot.items.map((x) => {
+        if (x.leftover && x.from) {
+          const pot = getSlot(...x.from.split("|"))?.items?.find((p) => p.dishId === x.dishId && p.feeds?.includes(spot.id));
+          if (pot) return x;
+          const { leftover, from, ...plain } = x;
+          return plain;
+        }
+        if (!x.feeds) return x;
+        const feeds = x.feeds.filter((f) => getSlot(...f.split("|"))?.items?.some((l) => l.leftover && l.from === spot.id && l.dishId === x.dishId));
+        if (feeds.length === x.feeds.length) return x;
+        const { feeds: _, ...plain } = x;
+        const servings = Math.max(1, Math.round(((x.servings || 2) * (1 + feeds.length)) / (1 + x.feeds.length)));
+        return feeds.length ? { ...plain, feeds, servings } : { ...plain, servings };
+      });
+      if (JSON.stringify(items) !== JSON.stringify(spot.items)) {
+        state.plan.set(spot.id, { ...spot, items });
+        await db.put("plan", state.plan.get(spot.id));
+      }
     }
     const dinner = getSlot(day, "dinner");
     const next = getSlot(shiftKey(day, 1), "lunch");
@@ -608,9 +693,27 @@ export async function planFromFreezer(date, meal, dishId) {
 export async function setSlotDishes(date, meal, dishIds, { append = false } = {}) {
   const key = typeof date === "string" ? date : dateKey(date);
   const slot = getSlot(key, meal) || { date: key, meal, items: [], choices: [] };
-  const servings = state.settings.servings || 4;
+  const servings = dietServings(slot).family;
   const add = dishIds.map((dishId) => ({ dishId, servings }));
   const items = append ? [...slot.items, ...add.filter((a) => !slot.items.some((i) => i.dishId === a.dishId))] : add;
+  return saveSlot({ ...slot, date: key, meal, items, choices: [] });
+}
+
+/**
+ * Puts Fill's picks in a spot: [{ dishId, feeds?, leftover?, from? }]. A dish
+ * cooked for later meals too (feeds) is cooked in a bigger batch; leftovers
+ * aren't bought again.
+ */
+export async function setPlannedItems(date, meal, picks) {
+  const key = typeof date === "string" ? date : dateKey(date);
+  const slot = getSlot(key, meal) || { date: key, meal, items: [], choices: [] };
+  const base = dietServings(slot).family;
+  const items = picks.map(({ dishId, feeds, leftover, from }) => ({
+    dishId,
+    servings: base * (1 + (feeds?.length || 0)),
+    ...(feeds?.length ? { feeds } : {}),
+    ...(leftover ? { leftover: true, from } : {}),
+  }));
   return saveSlot({ ...slot, date: key, meal, items, choices: [] });
 }
 
