@@ -240,7 +240,7 @@ export const EVERYDAY_STARTERS = [
 
   // ---------- Snacks & treats ----------
   ...as("american", [
-    d("sweet-potato-fries", "Baked Sweet Potato Fries", "", "🍠", ["snack", "dinner"], ["veggie", "healthy", "kid-favorite"], 4, 10, 25, 0,
+    d("sweet-potato-fries", "Baked Sweet Potato Fries", "", "🍠", ["snack", "dinner"], ["veggie", "healthy", "kid-favorite", "side"], 4, 10, 25, 0,
       ["2 sweet potatoes, cut into thin sticks", "1 tbsp cornstarch", "2 tbsp vegetable oil", "1/2 tsp salt", "1/2 tsp paprika"],
       ["Heat the oven to 425°F.", "Toss the sweet potato sticks with the cornstarch, then the oil, salt and paprika.", "Spread out on a lined sheet so they don't touch.", "Bake for 25 minutes, flipping halfway, until crisp at the edges."],
       "Cornstarch is the trick for crispy baked fries.",

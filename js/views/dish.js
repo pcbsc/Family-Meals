@@ -553,8 +553,7 @@ export function viewCook({ match, params, setCleanup }) {
       stage.append(
         h("h2.cook-title", "🧺 Get ready!"),
         h("p.cook-sub", `Gather everything for ${servings} people. Tap each one when you have it.`),
-        foodWarningBox(dish),
-        lastNote(dish),
+        ...[foodWarningBox(dish), lastNote(dish)].filter(Boolean),
         h("ul.gather", lines.map(({ line, n }) => {
           const li = h(`li${gathered.has(n) ? ".done" : ""}`,
             h("button.ing-btn", {

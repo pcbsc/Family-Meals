@@ -180,7 +180,7 @@ export function viewFridge() {
     h("section.card.stack",
       h("h2", "What do we have?"),
       haveBox,
-      h("div.row", input, h("button.btn.primary", { "aria-label": "Add", onclick: addTyped }, "➕")),
+      h("div.row", input, h("button.btn.primary.add-btn", { "aria-label": "Add", onclick: addTyped }, h("span", { "aria-hidden": "true" }, "+"))),
       h("datalist#fridge-words", [...words].sort().map((w) => h("option", { value: w }))),
       quick,
       startOver,

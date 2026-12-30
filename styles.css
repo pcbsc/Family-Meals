@@ -1637,3 +1637,75 @@ section.card.leftover-note { background: var(--green-soft); box-shadow: none; }
 .slot-diet { display: block; font-size: 0.85rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
 .diet-plate { border-top: 1px dashed var(--line, #e5e0d8); padding-top: 12px; }
 .meal-diet { display: block; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+
+/* ---------- Design pass: less clutter, clearer hierarchy ----------
+   Tight spots show a dish's short name, with the other dishes on a quieter line. */
+.meal-with, .slot-with {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  color: var(--muted); font-weight: 700; font-size: 15px; line-height: 1.3;
+}
+.slot-main { display: block; font-weight: 900; }
+.slot-with { font-size: 14px; margin-top: 1px; }
+.hero-card .meal-name, .meal-row.planned .meal-name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.hero-card .meal-with { padding: 0; }
+
+/* Brave Bites: the title on one line, what it is underneath. */
+.brave { padding: 16px 18px; }
+.brave-title { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 22px; }
+.brave-title strong { font-weight: 900; }
+.brave-sub { font-size: 15px; font-weight: 700; color: var(--muted); line-height: 1.25; }
+
+/* Menu: search first, then one row each of shortcuts, meals and kinds, so dishes show sooner. */
+.screen.menu { gap: 10px; }
+.menu .menu-tools, .menu .filters {
+  display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin-inline: -16px; padding: 2px 16px 4px; scroll-padding-inline: 16px;
+}
+.menu .menu-tools::-webkit-scrollbar, .menu .filters::-webkit-scrollbar { display: none; }
+.menu .menu-tools .btn, .menu .menu-tools .book-btn {
+  flex: none; width: auto; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 15px; white-space: nowrap;
+}
+.menu .filter {
+  flex: none; display: inline-flex; flex-direction: row; align-items: center; gap: 6px;
+  min-height: 44px; min-width: 0; padding: 0 14px; border-radius: 999px; font-size: 15px; white-space: nowrap;
+}
+.menu .filter-emoji { font-size: 20px; line-height: 1; }
+.menu .kinds {
+  display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+  margin-inline: -16px; padding: 2px 16px 4px;
+}
+.menu .kinds::-webkit-scrollbar { display: none; }
+.menu .kinds .kind { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 15px; white-space: nowrap; }
+.menu .kinds .kind-emoji { font-size: 20px; }
+
+/* Shopping list: the dishes it's for sit in one row that scrolls, so the list itself starts sooner. */
+.chip-scroll {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin-inline: -18px; padding: 2px 18px 6px;
+}
+.chip-scroll::-webkit-scrollbar { display: none; }
+.chip-scroll > .chip { flex: none; white-space: nowrap; }
+.shop-for { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Settings: a row of section buttons that stays at the top while scrolling. */
+.jump-nav {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6;
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  margin-inline: -16px; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.jump-nav::-webkit-scrollbar { display: none; }
+.jump {
+  flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--line);
+  background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.jump:active { background: var(--primary-soft); }
+.settings > section.card { scroll-margin-top: calc(64px + env(safe-area-inset-top, 0px)); }
+.add-btn { min-width: 56px; font-size: 30px; font-weight: 900; line-height: 1; padding: 0 14px; }
+/* Rows that scroll sideways fade at the edge, so it's clear there's more. */
+.chip-scroll, .menu .menu-tools, .menu .filters, .menu .kinds, .jump-nav {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+}

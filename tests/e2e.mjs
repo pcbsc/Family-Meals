@@ -648,7 +648,7 @@ await check("Claude plans the week, fixing a bad dish reference", async () => {
   assert.ok(request.menu.some((d) => d.id === "seed-bulgogi"));
   assert.equal(request.newIdeas, 2);
   await page.getByText("Use this plan").click();
-  await page.locator(".slot-names", { hasText: "Beef Bulgogi + Seasoned Spinach" }).waitFor();
+  await page.locator(".slot-names", { hasText: "Beef Bulgogi" }).filter({ hasText: "with Seasoned Spinach" }).first().waitFor();
   await page.locator(".slot-names", { hasText: "Kongnamul Bap" }).waitFor();
 });
 
@@ -674,7 +674,8 @@ await check("kids pick today's lunch from the choices", async () => {
   await page.locator(".kid-choice").waitFor();
   const pick = (await page.locator(".kid-choice .tile-name").first().textContent()).trim();
   await page.locator(".kid-choice .tile").first().click();
-  await page.locator(".meal-name", { hasText: pick }).waitFor();
+  // Tight spots show the name without the romanized Korean in brackets.
+  await page.locator(".meal-name", { hasText: pick.replace(/\s*\([^()]*\)\s*$/, "") }).waitFor();
 });
 
 await check("a kid makes a wish and the grown-ups see it", async () => {
@@ -1860,6 +1861,45 @@ await check("Mom & Dad's diets: a switch for each, with sources; Fill plans thei
   assert.equal(linked.pot, linked.all * 2);
   assert.ok(linked.spots.length === 2 && linked.gone && linked.back, JSON.stringify(linked));
   assert.ok(!linked.after.feeds && linked.after.servings === linked.all, JSON.stringify(linked.after));
+  await ctx.close();
+});
+
+await check("every screen, with a full week planned, shows no stray null, undefined or NaN", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  await p.goto(BASE);
+  await p.getByText("Let's set up").click();
+  await p.getByText("Next ▶").click();
+  await p.getByText("No thanks").click();
+  await p.locator(".meal-cards").waitFor();
+  await p.evaluate(async () => {
+    const store = await import("./js/store.js");
+    if (store.state.dishes.size < 20) await store.addStarterDishes();
+    await store.saveSettings({ diet: { on: ["highProtein"], who: [], meals: ["breakfast", "lunch", "dinner"] } });
+  });
+  await p.goto(BASE + "#/week");
+  await p.getByRole("button", { name: "✨ Fill our week" }).click();
+  await p.getByText("Use our favorites").click();
+  await p.locator(".toast", { hasText: "Filled" }).waitFor();
+  const stray = /\bnull\b|\bundefined\b|\bNaN\b|\[object Object\]/;
+  const routes = ["today", "week", "menu", "favorites", "discover", "trending", "fridge", "dish/seed-kimchi-jjigae", "shop",
+    "settings", "stickers", "keep", "cookbook", "balance", "diets", "add", "new", "edit/seed-kimchi-jjigae"];
+  for (const route of routes) {
+    await p.goto(BASE + "#/" + route);
+    await p.locator("#view > *").first().waitFor();
+    await p.waitForTimeout(300);
+    assert.doesNotMatch(await p.locator("#view").innerText(), stray, route);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), route + " fits a narrow phone");
+  }
+  // Every step of cooking along, too.
+  await p.goto(BASE + "#/cook/seed-kimchi-jjigae");
+  await p.getByText("Get ready!").waitFor();
+  for (let i = 0; i < 12; i++) {
+    assert.doesNotMatch(await p.locator("#view").innerText(), stray, "cook step " + i);
+    const next = p.locator(".cook-next");
+    if (!(await next.count()) || !(await next.isVisible())) break;
+    await next.click();
+  }
   await ctx.close();
 });
 

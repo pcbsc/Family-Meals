@@ -562,6 +562,23 @@ function restoreBackup(afterRestore) {
   input.click();
 }
 
+// The sections people come here for most, as a row of buttons that stays on screen.
+const JUMPS = [["Our family", "Family"], ["Meals", "Meals"], ["How we cook", "Cooking"], ["Mom & Dad's diets", "Diets"],
+  ["Balance Check", "Balance"], ["Food notes", "Food notes"], ["Claude (AI", "Claude"], ["Backup", "Backup"], ["More", "More"]];
+
+function withJumps(screen) {
+  const cards = [...screen.querySelectorAll(":scope > section.card")];
+  const nav = h("nav.jump-nav", { "aria-label": "Settings sections" });
+  for (const [match, label] of JUMPS) {
+    const card = cards.find((c) => c.querySelector(":scope > h2")?.textContent.includes(match));
+    if (!card) continue;
+    card.id ||= "set-" + label.toLowerCase().replace(/\W+/g, "-");
+    nav.append(h("button.jump", { onclick: () => card.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }) }, label));
+  }
+  screen.firstElementChild.after(nav);
+  return screen;
+}
+
 export async function viewSettings({ params, setCleanup }) {
   if (!(await grownUp())) {
     go("#/today", { replace: true });
@@ -601,7 +618,7 @@ export async function viewSettings({ params, setCleanup }) {
   };
   drawWeek();
 
-  return h("div.screen.settings",
+  return withJumps(h("div.screen.settings",
     backHeader("⚙️ Settings", { back: "#/today" }),
     h("button.btn.soft.wide", { onclick: () => go("#/settings?sync=1") }, paired() || shareConfig() ? "📱 Manage phone sync" : "📱 Sync two phones"),
 
@@ -717,7 +734,7 @@ export async function viewSettings({ params, setCleanup }) {
       ),
     ),
     h("p.muted.small.center", "Family Menu · made for our family · ", h("a", { href: "https://github.com/pcbsc/Family-Meals#readme", target: "_blank", rel: "noopener" }, "help")),
-  );
+  ));
 }
 
 // ---------- First run ----------

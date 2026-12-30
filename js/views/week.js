@@ -12,7 +12,7 @@ import {
   freezer, planFromFreezer, cookPrefs, lunchInTheWay, copyWeek, saveSettings, haveNames, safeForAll,
   dietDishes, setDietPlate, setPlannedItems,
 } from "../store.js";
-import { grownUp, dishArt, pickDishes, stepper, chip, progressSheet, needKeySheet, icon } from "../components.js";
+import { grownUp, dishArt, pickDishes, stepper, chip, progressSheet, needKeySheet, icon, shortName } from "../components.js";
 
 function currentStart(params) {
   const w = params.get("w");
@@ -247,12 +247,13 @@ function slotRow(day, meal) {
   const plate = dietDishes(slot);
   const choices = slot?.choices?.length || 0;
   const dietLine = plate.length
-    ? h("span.slot-diet", `🥗 ${dietPeople(state.settings, members()).label}: ${plate.map((i) => i.dish.name).join(" + ")}`)
+    ? h("span.slot-diet", `🥗 ${dietPeople(state.settings, members()).label}: ${plate.map((i) => shortName(i.dish)).join(" + ")}`)
     : null;
+  const sides = items.length > 1 ? h("span.slot-with", "with " + items.slice(1).map((i) => shortName(i.dish) + itemBadge(i)).join(" · ")) : null;
   return h(`button.slot-row${items.length ? ".filled" : ""}`, { style: { "--meal": meal.color }, onclick: () => slotSheet(key, meal.key) },
     h("span.slot-meal", { title: meal.label }, meal.emoji),
     items.length
-      ? [dishArt(items[0].dish, { className: "art-xs" }), h("span.slot-names", items.map((i) => i.dish.name + itemBadge(i)).join(" + "), dietLine)]
+      ? [dishArt(items[0].dish, { className: "art-xs" }), h("span.slot-names", h("span.slot-main", shortName(items[0].dish) + itemBadge(items[0])), sides, dietLine)]
       : h("span.slot-empty", choices ? `🧒 Kids choose (${choices})` : `+ ${meal.label}`, dietLine),
   );
 }
@@ -383,13 +384,18 @@ async function fillFavoritesNow(days) {
     .map((id) => state.dishes.get(id)).filter(Boolean);
   const toBuy = storeItems(weekDishes, have);
   const who = dietPeople(state.settings, members()).label;
-  const plateText = !spots.length ? ""
-    : plates.length === spots.length ? ` ${plates.length} plate${plates.length === 1 ? "" : "s"} for ${who}.`
-    : ` ${plates.length} of ${spots.length} plates for ${who}: nothing on the menu fits ${diets.map((d) => d.name).join(" + ")} for the rest.`;
+  const plateText = !spots.length ? null
+    : plates.length === spots.length ? `🥗 ${plates.length} plate${plates.length === 1 ? "" : "s"} for ${who}`
+    : `🥗 ${plates.length} of ${spots.length} plates for ${who} (nothing else fits ${diets.map((d) => d.name).join(" + ")})`;
   const leftovers = picks.flatMap((p) => p.items).filter((i) => i.leftover).length;
-  const filled = (picks.length ? `Filled ${picks.length} meal${picks.length === 1 ? "" : "s"}.` : "Meals were already planned.") +
-    (leftovers ? ` 🍱 ${leftovers} dish${leftovers === 1 ? " is" : "es are"} leftovers, cooked once.` : "");
-  changed(`${filled}${plateText} They share ingredients, so about ${toBuy} thing${toBuy === 1 ? "" : "s"} to buy.`, snap, "🎲", async () => { for (const w of granted) await restoreWish(w); });
+  // Short enough to read at a glance: one fact per part.
+  const parts = [
+    picks.length ? `Filled ${picks.length} meal${picks.length === 1 ? "" : "s"}` : "Meals were already planned",
+    leftovers ? `🍱 ${leftovers} leftover${leftovers === 1 ? "" : "s"}, cooked once` : null,
+    plateText,
+    `about ${toBuy} thing${toBuy === 1 ? "" : "s"} to buy`,
+  ].filter(Boolean);
+  changed(parts.join(" · ") + ".", snap, "🎲", async () => { for (const w of granted) await restoreWish(w); });
   refresh();
 }
 

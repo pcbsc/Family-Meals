@@ -92,6 +92,11 @@ export function dishTile(dish, { onclick, selected = false, small = false } = {}
   );
 }
 
+/** A dish's name without the romanized Korean in brackets, for tight spots: "Egg Rice (Gyeran Bap)" → "Egg Rice". */
+export function shortName(dish) {
+  return dish.name.replace(/\s*\([^()]*\)\s*$/, "") || dish.name;
+}
+
 export function backHeader(title, { back = "#/today", right = null } = {}) {
   return h("header.top.sub",
     h("button.icon-btn.back", {

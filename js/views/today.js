@@ -6,7 +6,7 @@ import {
   state, enabledMeals, getSlot, slotDishes, dietDishes, saveSlot, setSlotDishes, go, refresh, saveSettings, members, stickersFor,
   dishList, foodWarnings, braveFoods, braveKind, triesOf, TRIES_PER_FOOD, updateDish, addToFreezer, leftoversForLunch, lunchInTheWay,
 } from "../store.js";
-import { grownUp, dishArt, dishTile, wishFlow, pickDishes, icon, mealIcon, rateRows, braveBite } from "../components.js";
+import { grownUp, dishArt, dishTile, wishFlow, pickDishes, icon, mealIcon, rateRows, braveBite, shortName } from "../components.js";
 import { balanceBanner } from "./balance.js";
 import { dietPeople } from "../diets.js";
 import { findRecipe } from "./menu.js";
@@ -83,7 +83,14 @@ function mealIdea(date, meal) {
 /** "🥗 Mom & Dad: Salmon Bowl", when the grown-ups have their own plate. */
 function dietLine(slot) {
   const plate = dietDishes(slot);
-  return plate.length ? h("span.meal-diet", `🥗 ${dietPeople(state.settings, members()).label}: ${plate.map((i) => i.dish.name).join(" + ")}`) : null;
+  return plate.length ? h("span.meal-diet", `🥗 ${dietPeople(state.settings, members()).label}: ${plate.map((i) => shortName(i.dish)).join(" + ")}`) : null;
+}
+
+/** "with Fish Cake Soup · Spinach (leftovers)": the dishes after the main one. */
+function withLine(items) {
+  return items.length > 1
+    ? h("span.meal-with", "with " + items.slice(1).map((i) => shortName(i.dish) + (i.leftover ? " (leftovers)" : "")).join(" · "))
+    : null;
 }
 
 /** The next meal, big. */
@@ -112,10 +119,9 @@ function mealCard(date, meal) {
       dishArt(first.dish, { kind: "full", className: "art-side" }),
       h("span.hero-text",
         h("span.meal-label", mealIcon(meal), meal.label),
-        h("span.meal-name", first.dish.name),
-        badge || items.length > 1
-          ? h("span.meal-more", badge, items.length > 1 ? "with " + items.slice(1).map((i) => i.dish.name + (i.leftover ? " (leftovers)" : "")).join(", ") : "")
-          : null,
+        h("span.meal-name", shortName(first.dish)),
+        badge ? h("span.meal-more", badge.replace(/ · $/, "")) : null,
+        withLine(items),
         dietLine(slot),
       ),
     ),
@@ -138,8 +144,9 @@ function mealRow(date, meal) {
     h("span.meal-row-text",
       h("span.meal-label", mealIcon(meal), meal.label),
       items.length
-        ? h("span.meal-name", items.map((i) => i.dish.name).join(" + "))
+        ? h("span.meal-name", shortName(items[0].dish) + (items[0].leftover ? " 🍱" : ""))
         : h("span.meal-empty", kidsChoosing ? "🧒 Kids are choosing" : "➕ Pick"),
+      items.length ? withLine(items) : null,
       items.length ? dietLine(slot) : null,
     ),
     items.length ? null : h("span.meal-row-go", { "aria-hidden": "true" }, "›"),
@@ -153,7 +160,7 @@ function braveBites() {
   if (!kids.length || !state.dishes.size) return null;
   return h("button.card.brave", { onclick: () => go("#/stickers") },
     icon("medal", "brave-medal"),
-    h("span.brave-title", "Brave", h("br"), "Bites"),
+    h("span.brave-title", h("strong", "Brave Bites"), h("span.brave-sub", "Stickers for trying new foods")),
     h("span.brave-kids", kids.slice(0, 4).map((k, i) => h(`span.brave-kid.kid-${i % 3}`,
       h("span.brave-face", k.avatar),
       h("span.brave-count", String(stickersFor(k.id).length), icon("star-gold", "brave-star")),

@@ -11,7 +11,7 @@ import {
 } from "../store.js";
 import { shareConfig, readList, writeList, queueList, flushList, startList, tickId, extraId } from "../share.js";
 import { MEALS } from "../seed.js";
-import { icon, dishArt } from "../components.js";
+import { icon, dishArt, shortName } from "../components.js";
 import { FOODS } from "../storage.js";
 import { putAwaySheet } from "./keep.js";
 
@@ -324,8 +324,8 @@ export function viewShop({ params, setCleanup }) {
         h("h2", `📖 For ${n} dish${n === 1 ? "" : "es"}`),
         h("p.muted", `${toBuy} thing${toBuy === 1 ? "" : "s"} to buy, all combined and sorted by aisle.`,
           [...mine.planned, ...mine.added].some(({ dish }) => cookPrefs(dish).healthy) ? " 🥗 With healthy swaps." : ""),
-        h("div.row.wrap",
-          [...counts.values()].map(({ dish, times }) => h("span.chip.static.dish-chip", dishArt(dish, { className: "art-chip" }), `${dish.name}${times > 1 ? ` ×${times}` : ""}`)),
+        h("div.chip-scroll", { role: "list", "aria-label": "Dishes on this list" },
+          [...counts.values()].map(({ dish, times }) => h("span.chip.static.dish-chip", { role: "listitem", title: dish.name }, dishArt(dish, { className: "art-chip" }), `${shortName(dish)}${times > 1 ? ` ×${times}` : ""}`)),
           mine.added.map(({ dish, servings }) => h("button.chip.on", {
             "aria-label": `Take ${dish.name} off the list`,
             onclick: async () => {
@@ -345,7 +345,9 @@ export function viewShop({ params, setCleanup }) {
     };
     const row = (item) => {
       const done = list.ticked(item.key);
-      const dishes = Array.isArray(item.dishes) ? item.dishes.join(", ") : item.dishes;
+      // Names without the romanized Korean in brackets keep each row to a line or two.
+      const dishes = (Array.isArray(item.dishes) ? item.dishes : item.dishes ? [item.dishes] : [])
+        .map((n) => String(n).replace(/\s*\([^()]*\)\s*$/, "") || n).join(", ");
       return h(`li.shop-item${done ? ".done" : ""}`,
         h("button.shop-btn", { "aria-pressed": done ? "true" : "false", onclick: redrawAfter(() => list.tick(item.key)) },
           h("span.check", done ? "✓" : ""),
@@ -430,7 +432,7 @@ export function viewShop({ params, setCleanup }) {
     input.addEventListener("input", showSuggestions);
     const tickedCount = items.filter((i) => list.ticked(i.key)).length + list.extras.filter((x) => x.checked).length;
     body.prepend(
-      h("div.row", input, h("button.btn.primary", { "aria-label": "Add", onclick: addExtra }, "➕")),
+      h("div.row", input, h("button.btn.primary.add-btn", { "aria-label": "Add", onclick: addExtra }, h("span", { "aria-hidden": "true" }, "+"))),
       suggestions,
     );
     if (draft) {

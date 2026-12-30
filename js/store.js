@@ -230,8 +230,26 @@ export async function addStarterDishes(list = STARTER_DISHES) {
  * them once, and their starter dishes get any new videos. Starters they deleted
  * stay deleted, and a video they took off stays off. Returns { added, videos }.
  */
+// One-time fixes to starter recipes already on the phone, each run once.
+const STARTER_FIXES = [
+  // Sweet potato fries go with dinner; they aren't dinner.
+  ["fries-side", "sweet-potato-fries", (d) => ({ categories: [...new Set([...(d.categories || []), "side"])] })],
+];
+
+async function fixStarters() {
+  const done = new Set(state.settings.starterFixes || []);
+  const todo = STARTER_FIXES.filter(([key]) => !done.has(key));
+  if (!todo.length) return;
+  for (const [, seedKey, patch] of todo) {
+    const dish = state.dishes.get(`seed-${seedKey}`);
+    if (dish) await updateDish(dish.id, patch(dish));
+  }
+  await saveSettings({ starterFixes: [...done, ...todo.map(([key]) => key)] });
+}
+
 export async function addNewStarters() {
   const s = state.settings;
+  if (s.onboarded) await fixStarters();
   if (!s.onboarded || (s.starterBatch ?? 0) >= LATEST_STARTER_BATCH) return { added: 0, videos: 0 };
   const haveSeedKeys = new Set(dishList().map((d) => d.seedKey).filter(Boolean));
   const added = await addStarterDishes(startersToAdd({ starterBatch: s.starterBatch, haveSeedKeys }));
