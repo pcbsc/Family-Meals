@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { weekStart, dateKey, fillWithFavorites, averageRating, isFavorite, slotId } from "../../js/planner.js";
+import { weekStart, dateKey, fillWithFavorites, averageRating, isFavorite, slotId, storeItems } from "../../js/planner.js";
 
 test("finds the start of the week", () => {
   // Wednesday, Oct 21 2026
@@ -102,4 +102,51 @@ test("fills balance with what's already planned", () => {
     if (slot.dishId !== "rice") ramenOrUdon++;
   }
   assert.ok(ramenOrUdon < 60, `a second noodle dinner ${ramenOrUdon}/200 times`);
+});
+
+test("counts what a week needs from the store, minus what we have and what dishes share", () => {
+  const a = { id: "a", ingredients: ["1 lb chicken", "2 cups rice", "2 cups broccoli", "1 tsp salt"] };
+  const b = { id: "b", ingredients: ["1 lb chicken", "1 cup rice", "1 carrot"] };
+  // Salt is a staple; chicken we have; rice is bought once.
+  assert.equal(storeItems([a, b], ["chicken"]), 3);
+  assert.equal(storeItems([a, b]), 4);
+});
+
+test("filling picks dishes that share ingredients with the rest of the week", () => {
+  const meals = ["lunch"];
+  const planned = { id: "planned", meals: ["dinner"], ingredients: ["1 lb chicken", "2 cups rice", "1 cup carrot"] };
+  const shares = { id: "shares", meals, ingredients: ["1 lb chicken", "1 cup rice", "1 cup spinach"] };
+  const different = { id: "different", meals, ingredients: ["1 lb salmon", "1 cup quinoa", "1 bunch asparagus", "1 cup feta"] };
+  const picks = fillWithFavorites({
+    dishes: [planned, shares, different],
+    empty: [{ date: "2027-01-05", meal: "lunch" }],
+    planned: [{ date: "2027-01-04", meal: "dinner", dishId: "planned" }],
+    random: () => 0.5,
+  });
+  assert.equal(picks[0].dishId, "shares");
+  // What we already have counts too.
+  const fromHave = fillWithFavorites({
+    dishes: [shares, different],
+    empty: [{ date: "2027-01-05", meal: "lunch" }],
+    have: ["salmon", "quinoa", "asparagus", "feta"],
+    random: () => 0.5,
+  });
+  assert.equal(fromHave[0].dishId, "different");
+});
+
+test("a week filled from the starter menu needs a short shopping list", async () => {
+  const { STARTER_DISHES } = await import("../../js/seed.js");
+  const dishes = STARTER_DISHES.map((d) => ({ ...d, id: `seed-${d.seedKey}` }));
+  const byId = new Map(dishes.map((d) => [d.id, d]));
+  const empty = [];
+  for (let i = 4; i <= 10; i++) for (const meal of ["breakfast", "lunch", "dinner", "snack"]) empty.push({ date: `2027-01-${String(i).padStart(2, "0")}`, meal });
+  let total = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    let x = seed;
+    const random = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
+    const picks = fillWithFavorites({ dishes, empty, random });
+    total += storeItems(picks.flatMap((p) => [p.dishId, p.sideId]).filter(Boolean).map((id) => byId.get(id)));
+  }
+  // 28 meals from about 50 things or fewer (picking freely needs about 70).
+  assert.ok(total / 10 < 50, `about ${total / 10} things`);
 });

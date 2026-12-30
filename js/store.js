@@ -181,7 +181,13 @@ export async function updateDish(id, patch) {
 
 export async function deleteDish(id) {
   const dish = state.dishes.get(id);
-  if (!dish) return;
+  if (!dish) return null;
+  // Copies for Undo: the dish, its photos, the meal spots and wishes it was in.
+  const photos = (await Promise.all((dish.photoIds || []).map((pid) => db.get("photos", pid)))).filter(Boolean);
+  const slots = [...state.plan.values()]
+    .filter((slot) => slot.items.some((i) => i.dishId === id) || (slot.choices || []).includes(id))
+    .map((slot) => structuredClone(slot));
+  const wishes = state.wishes.filter((w) => w.dishId === id).map((w) => ({ ...w }));
   for (const pid of dish.photoIds || []) await deletePhoto(pid);
   state.dishes.delete(id);
   await db.remove("dishes", id);
@@ -194,6 +200,17 @@ export async function deleteDish(id) {
     }
   }
   for (const w of state.wishes.filter((w) => w.dishId === id)) await removeWish(w.id);
+  /** Undo: everything back as it was. */
+  return async () => {
+    state.dishes.set(id, dish);
+    await db.put("dishes", dish);
+    for (const p of photos) await db.put("photos", p);
+    for (const slot of slots) {
+      state.plan.set(slot.id, slot);
+      await db.put("plan", slot);
+    }
+    for (const w of wishes) await restoreWish(w);
+  };
 }
 
 export async function addStarterDishes(list = STARTER_DISHES) {
@@ -621,6 +638,13 @@ export async function addWish({ dishId = null, text = "", memberId }) {
   state.wishes.push(wish);
   await db.put("wishes", wish);
   return wish;
+}
+
+/** Puts a removed wish back (for Undo). */
+export async function restoreWish(wish) {
+  if (state.wishes.some((w) => w.id === wish.id)) return;
+  state.wishes = [...state.wishes, wish].sort((a, b) => a.createdAt - b.createdAt);
+  await db.put("wishes", wish);
 }
 
 export async function removeWish(id) {

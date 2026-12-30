@@ -180,7 +180,7 @@ export function putAwaySheet(names) {
     (shelves.find((s) => s.key === shelf) || shelves[0]).items.push({ name, food });
   }
   if (!shelves.some((s) => s.items.length)) return;
-  openSheet(() => h("div.stack.put-away",
+  return openSheet(() => h("div.stack.put-away",
     h("p", "Here's where everything goes, and how long it keeps there. Tap one to learn more."),
     ...shelves.filter((s) => s.items.length).map((s) => h("section.stack",
       h("h3", s.title),

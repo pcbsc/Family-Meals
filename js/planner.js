@@ -1,5 +1,6 @@
 // Dates and the no-AI planner ("Fill with favorites"). Pure functions, so the
 // unit tests can run them in Node.
+import { keyIngredients, haveCovers, aisleFor } from "./recipe.js";
 
 export function dateKey(date) {
   const d = new Date(date);
@@ -95,7 +96,8 @@ function balanceFor(dish, date, week) {
   const before = week.filter((x) => x.date < date).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   let w = 1;
   if (t.noodle && week.some((x) => x.traits.noodle)) w *= 0.15;
-  if (t.fried && week.some((x) => x.traits.fried)) w *= 0.1;
+  // Fried food now and then, not every week.
+  if (t.fried) w *= week.some((x) => x.traits.fried) ? 0.1 : 0.4;
   if (t.protein && before?.traits.protein === t.protein) w *= 0.3;
   if (t.protein && week.filter((x) => x.traits.protein === t.protein).length >= 2) w *= 0.5;
   if (t.fish && !week.some((x) => x.traits.fish)) w *= 2.5;
@@ -131,6 +133,51 @@ function pick(candidates, weights, random) {
 
 const REPEATS_ALLOWED = { breakfast: 2, lunch: 1, dinner: 1, snack: 3 };
 
+// ---------- A short shopping list ----------
+
+// Each thing a dish needs that isn't in the cart yet makes it this much less likely.
+const NEW_ITEM = 0.72;
+// How many of the best-fitting dishes each meal is chosen from.
+const SHORTLIST = 10;
+// Onions, garlic, herbs and the like don't count as the vegetables in a dinner.
+const NOT_A_VEGETABLE = /\b(onion|garlic|ginger|scallion|chil(?:i|e)s?|jalape|cilantro|parsley|basil|mint|dill|thyme|rosemary|herbs?|lemon|lime|shallot|chive|leek)\b/;
+
+/** The shopping cart for a week: what we have plus everything the planned dishes need. */
+export function shoppingCart(have = []) {
+  const items = new Set(have.map((n) => String(n).toLowerCase().trim()).filter(Boolean));
+  const covered = new Map();
+  const has = (need) => {
+    if (!covered.has(need)) covered.set(need, [...items].some((x) => haveCovers(x, need)));
+    return covered.get(need);
+  };
+  return {
+    has,
+    /** What a dish would add to the cart. */
+    newFor: (needs) => [...needs].filter((n) => !has(n)),
+    add(needs) {
+      for (const n of needs) {
+        if (has(n)) continue;
+        items.add(n);
+        covered.clear();
+      }
+    },
+  };
+}
+
+/** How many things a set of dishes needs from the store, beyond what we have. */
+export function storeItems(dishes, have = []) {
+  const cart = shoppingCart(have);
+  let n = 0;
+  for (const d of dishes) {
+    const fresh = cart.newFor(keyIngredients(d));
+    n += fresh.length;
+    cart.add(fresh);
+  }
+  return n;
+}
+
+const hasVegetable = (needs) => [...needs].some((n) => aisleFor(n) === "produce" && !NOT_A_VEGETABLE.test(n));
+
 /**
  * Fills empty slots with dishes the family likes, without AI.
  * dishes: menu; empty: [{date, meal}] to fill; wishes: [{dishId}];
@@ -140,12 +187,20 @@ const REPEATS_ALLOWED = { breakfast: 2, lunch: 1, dinner: 1, snack: 3 };
  * Returns [{date, meal, dishId, sideId?}].
  */
 export function fillWithFavorites({
-  dishes, empty, wishes = [], recentIds = new Set(), planned = [], random = Math.random,
+  dishes, empty, wishes = [], recentIds = new Set(), planned = [], have = [], random = Math.random,
   cuisineOf = (d) => d.cuisine || ((d.categories || []).includes("korean") ? "korean" : ""),
 }) {
   const used = {};
   const result = [];
   const byId = new Map(dishes.map((d) => [d.id, d]));
+  // Dishes that share ingredients with the rest of the week (or use what we have) come first,
+  // so the shopping list stays short.
+  const needs = new Map(dishes.map((d) => [d.id, keyIngredients(d)]));
+  const cart = shoppingCart(have);
+  for (const p of planned) if (needs.has(p.dishId)) cart.add(needs.get(p.dishId));
+  const shopping = (d) => NEW_ITEM ** cart.newFor(needs.get(d.id)).length;
+  // A dinner with vegetables in it (or a Korean main, which gets a banchan) makes a balanced plate.
+  const plate = (d) => (hasVegetable(needs.get(d.id)) || cuisineOf(d) === "korean" ? 1 : 0.5);
   const week = planned
     .filter((p) => p.meal === "dinner" && byId.has(p.dishId))
     .map((p) => ({ date: p.date, traits: dinnerTraits(byId.get(p.dishId)) }));
@@ -166,10 +221,14 @@ export function fillWithFavorites({
       const mains = fits.filter((d) => !d.categories?.includes("side"));
       const pool = (mains.length ? mains : fits).filter((d) => (used[d.id] || 0) < REPEATS_ALLOWED[meal]);
       const options = pool.length ? pool : fits;
-      const weights = options.map((d) => weightFor(d, recentIds, { meal, date }) * (meal === "dinner" ? balanceFor(d, date, week) : 1));
-      chosen = pick(options, weights, random);
+      const weights = options.map((d) => weightFor(d, recentIds, { meal, date }) * shopping(d) *
+        (meal === "dinner" ? balanceFor(d, date, week) * plate(d) : 1));
+      // Choose among the best few, so a good fit wins but the week still changes each time.
+      const best = options.map((d, i) => [d, weights[i]]).sort((a, b) => b[1] - a[1]).slice(0, SHORTLIST);
+      chosen = pick(best.map(([d]) => d), best.map(([, w]) => w), random);
     }
     used[chosen.id] = (used[chosen.id] || 0) + 1;
+    cart.add(needs.get(chosen.id));
     const slot = { date, meal, dishId: chosen.id };
     if (meal === "dinner") {
       week.push({ date, traits: dinnerTraits(chosen) });
@@ -181,6 +240,7 @@ export function fillWithFavorites({
         const fresh = sides.filter((b) => (sidesUsed[b.id] || 0) === fewest);
         const side = pick(fresh, fresh.map((b) => weightFor(b, recentIds)), random);
         sidesUsed[side.id] = (sidesUsed[side.id] || 0) + 1;
+        cart.add(needs.get(side.id));
         slot.sideId = side.id;
       }
     }

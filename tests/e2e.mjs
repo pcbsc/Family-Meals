@@ -1284,6 +1284,15 @@ await check("done shopping: ticked things go into what we have, and are set asid
   const pear = page.locator(".aisle .shop-item", { hasText: "Asian pear" });
   await pear.waitFor();
   await pear.locator(".shop-btn").click();
+  // Undo puts the list back as it was, and nothing goes into "what we have".
+  await page.getByRole("button", { name: "Done shopping" }).click();
+  await page.locator(".toast", { hasText: "added to \"what we have\"" }).getByRole("button", { name: "Undo" }).click();
+  await page.waitForFunction(async () => (await import("./js/store.js")).state.settings.have.length === 0);
+  await page.locator(".aisle .shop-item.done", { hasText: "Asian pear" }).waitFor();
+  // So does Untick all.
+  await page.getByRole("button", { name: "Untick all" }).click();
+  await page.locator(".toast", { hasText: "Unticked everything" }).getByRole("button", { name: "Undo" }).click();
+  await page.locator(".aisle .shop-item.done", { hasText: "Asian pear" }).waitFor();
   await page.getByRole("button", { name: "Done shopping" }).click();
   await page.locator(".toast", { hasText: "added to \"what we have\"" }).waitFor();
   // Where it all goes, and how long it keeps there.
@@ -1602,6 +1611,87 @@ await check("a pasted recipe fills in the form, ready to save", async () => {
   await p.goto(BASE + "#/settings");
   await p.locator(".member-row input").first().waitFor();
   assert.ok(await p.locator(".member-row input").evaluateAll(els => els.every(el => el.clientWidth > 130 && el.scrollWidth <= el.clientWidth)));
+  await ctx.close();
+});
+
+await check("mistakes can be taken back: Cancel, and Undo after saving, editing, deleting and removing a wish", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  await p.goto(BASE);
+  await p.getByText("Let's set up").click();
+  await p.getByText("Next ▶").click();
+  await p.getByText("No thanks").click();
+  await p.locator(".meal-cards").waitFor();
+  const names = () => p.evaluate(async () => [...(await import("./js/store.js")).state.dishes.values()].map((d) => d.name));
+  const undo = (text) => p.locator(".toast", { hasText: text }).getByRole("button", { name: "Undo" }).click();
+  const recipe = "Lemon Rice\n2 cups rice\n1 lemon\nCook the rice until fluffy.\nStir in the lemon juice.";
+  // Cancel leaves the form without saving.
+  await p.goto(BASE + "#/add");
+  await p.getByLabel("Recipe").fill(recipe);
+  await p.locator(".screen.edit").waitFor();
+  await p.getByRole("button", { name: "Cancel" }).click();
+  await p.getByText("➕ Add a dish").waitFor();
+  assert.ok(!(await names()).includes("Lemon Rice"));
+  // Undo right after saving takes the new dish off the menu.
+  await p.getByLabel("Recipe").fill(recipe);
+  await p.getByText("💾 Save").click();
+  await p.locator(".dish-title", { hasText: "Lemon Rice" }).waitFor();
+  await undo("is on our menu");
+  await p.getByText("➕ Add a dish").waitFor();
+  assert.ok(!(await names()).includes("Lemon Rice"));
+  // Save it for real, then undo an edit.
+  await p.getByLabel("Recipe").fill(recipe);
+  await p.getByText("💾 Save").click();
+  await p.locator(".dish-title", { hasText: "Lemon Rice" }).waitFor();
+  const id = await p.evaluate(async () => [...(await import("./js/store.js")).state.dishes.values()].find((d) => d.name === "Lemon Rice").id);
+  await p.goto(BASE + `#/edit/${id}`);
+  await p.locator(".form-top input").fill("Sour Rice");
+  await p.getByText("💾 Save").click();
+  await p.locator(".dish-title", { hasText: "Sour Rice" }).waitFor();
+  await undo("Saved!");
+  await p.locator(".dish-title", { hasText: "Lemon Rice" }).waitFor();
+  // Undo a delete: the dish, its spot on the plan and the wish for it all come back.
+  const today = await p.evaluate(async (dishId) => {
+    const store = await import("./js/store.js");
+    const { dateKey } = await import("./js/planner.js");
+    const key = dateKey(new Date());
+    await store.setSlotDishes(key, "dinner", [dishId]);
+    await store.addWish({ dishId });
+    return key;
+  }, id);
+  await p.goto(BASE + `#/edit/${id}`);
+  await p.getByText("🗑️ Delete this dish").click();
+  await p.locator(".sheet").getByRole("button", { name: "Delete" }).click();
+  await p.locator(".toast", { hasText: "was deleted" }).waitFor();
+  assert.ok(!(await names()).includes("Lemon Rice"));
+  await undo("was deleted");
+  await p.locator(".dish-title", { hasText: "Lemon Rice" }).waitFor();
+  const back = await p.evaluate(async ({ dishId, key }) => {
+    const store = await import("./js/store.js");
+    return { planned: store.slotDishes(store.getSlot(key, "dinner")).map((i) => i.dish.id), wished: store.state.wishes.some((w) => w.dishId === dishId) };
+  }, { dishId: id, key: today });
+  assert.deepEqual(back, { planned: [id], wished: true });
+  // Taking a wish off the list can be undone too.
+  await p.goto(BASE + "#/week");
+  await p.getByRole("button", { name: "Remove wish" }).click();
+  await undo("off the wish list");
+  await p.getByRole("button", { name: "Remove wish" }).waitFor();
+  assert.equal(await p.evaluate(async () => (await import("./js/store.js")).state.wishes.length), 1);
+  // Fill our week → Use our favorites, then Undo: the week is back as it was, wish included.
+  await p.evaluate(async () => { const store = await import("./js/store.js"); if (store.state.dishes.size < 20) await store.addStarterDishes(); });
+  const filled = () => p.evaluate(async () => [...(await import("./js/store.js")).state.plan.values()].filter((s) => s.items.length).length);
+  // The wished-for dish isn't planned yet, so filling grants the wish.
+  await p.evaluate(async (key) => (await import("./js/store.js")).setSlotDishes(key, "dinner", []), today);
+  const before = await filled();
+  await p.goto(BASE + "#/week");
+  await p.getByRole("button", { name: "✨ Fill our week" }).click();
+  await p.getByText("Use our favorites").click();
+  await p.locator(".toast", { hasText: "Filled" }).waitFor();
+  assert.ok((await filled()) > before + 5);
+  assert.equal(await p.evaluate(async () => (await import("./js/store.js")).state.wishes.length), 0, "the wish was granted");
+  await undo("Filled");
+  await p.waitForFunction(async (n) => [...(await import("./js/store.js")).state.plan.values()].filter((s) => s.items.length).length === n, before);
+  await p.waitForFunction(async () => (await import("./js/store.js")).state.wishes.length === 1);
   await ctx.close();
 });
 

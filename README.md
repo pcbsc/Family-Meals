@@ -39,14 +39,17 @@ plus a weekly meal plan and a shopping list that makes itself. Simple enough for
   **🔄 Try something else** ideas (🎲 for more), **📆 Move it to another day** (it swaps with
   what's there), **🍱 Make extra for lunch tomorrow**, or use a **🧊 freezer meal**. Every
   change shows an **Undo** button, including filling, copying, Claude's plan and clearing
-  the week. A dinner cooked double takes its leftover lunch along when it moves, and takes it
+  the week. So do saving, editing or deleting a recipe, taking a wish off the list, **Done
+  shopping** and **Untick all**. The recipe form has a **Cancel** button to leave without saving. A dinner cooked double takes its leftover lunch along when it moves, and takes it
   off when it's removed. An empty week offers **📋 Same as last week**. **📅 Plan it** on a
   recipe asks whether to have it instead of what's planned, or add it as a side.
 - **Week**: plan seven days. Tap a spot to pick a dish, add sides, or let the kids choose.
   **✨ Fill our week** offers two choices: **Use our favorites** fills the empty spots from
-  the dishes the family rates highest, and keeps the week balanced: one noodle and one fried
-  dinner at most, a different protein each night, fish when there's a fish dish, 40 minutes or
-  less on school nights, and a banchan with each Korean dinner. **Ask Claude** builds a
+  the dishes the family rates highest, picks dishes that share ingredients (and use what's
+  already at home) so the shopping list stays short, and keeps the week balanced: one noodle
+  and one fried dinner at most, a different protein each night, fish when there's a fish dish,
+  vegetables with dinner, 40 minutes or less on school nights, and a banchan with each Korean
+  dinner. It says about how many things are left to buy. **Ask Claude** builds a
   balanced, healthy week (using what's in the fridge and freezer, and everyone's allergies and
   dislikes) and finds new recipes from Seonkyoung Longest and other well-known cooks.
 - **Menu**: all our dishes as picture tiles. Swipe the flag buttons to see one kind of food

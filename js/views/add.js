@@ -323,6 +323,8 @@ export function viewEdit({ match, params }) {
       fields.videoRemoved = !f.videoUrl && !!existing?.videoUrl;
     }
     let saved;
+    // What it was before, for Undo.
+    const before = existing ? structuredClone(Object.fromEntries([...FORM_FIELDS, "videoFound", "videoRemoved"].map((k) => [k, existing[k]]))) : null;
     if (existing) saved = await updateDish(existing.id, fields);
     else {
       saved = await saveDish(fields);
@@ -332,7 +334,12 @@ export function viewEdit({ match, params }) {
     state.draft = null;
     const linkNote = (typedLink && !f.sourceUrl ? " (The link didn't look like a web address, so it was left out.)" : "")
       + (typedVideo && !f.videoUrl ? " (The video link wasn't YouTube, TikTok or Instagram, so it was left out.)" : "");
-    toast((existing ? "Saved!" : `${saved.name} is on our menu!`) + linkNote, { emoji: existing ? "💾" : "🎉", ms: linkNote ? 5000 : 2600 });
+    const undo = existing
+      ? async () => { await updateDish(existing.id, before); redrawScreen(); toast("Changes undone.", { emoji: "↩️" }); }
+      : async () => { await deleteDish(saved.id); go("#/add", { replace: true }); toast(`${saved.name} was taken off the menu.`, { emoji: "↩️" }); };
+    toast((existing ? "Saved!" : `${saved.name} is on our menu!`) + linkNote, {
+      emoji: existing ? "💾" : "🎉", ms: linkNote ? 8000 : 6000, action: { label: "Undo", onclick: undo },
+    });
     go(`#/dish/${saved.id}`, { replace: true });
   });
 
@@ -376,14 +383,26 @@ export function viewEdit({ match, params }) {
         ),
       ),
     ),
-    h("div.save-bar", h("button.btn.primary.big.wide", { onclick: save }, "💾 Save")),
+    h("div.save-bar.row",
+      // Cancel: leave without saving anything.
+      h("button.btn.soft.big", {
+        onclick: () => {
+          unsaved.delete(formKey);
+          state.draft = null;
+          go(existing ? `#/dish/${existing.id}` : draft ? "#/add" : "#/menu", { replace: true });
+        },
+      }, "Cancel"),
+      h("button.btn.primary.big.grow", { onclick: save }, "💾 Save")),
     existing
       ? h("button.btn.ghost.danger-text.center-btn", {
         onclick: async () => {
           if (!(await confirmSheet(`Delete ${existing.name} from our menu? Its photos go too.`, { yes: "Delete", danger: true }))) return;
-          await deleteDish(existing.id);
-    unsaved.delete(formKey);
-          toast(`${existing.name} was deleted.`, { emoji: "🗑️" });
+          const putBack = await deleteDish(existing.id);
+          unsaved.delete(formKey);
+          toast(`${existing.name} was deleted.`, {
+            emoji: "🗑️", ms: 8000,
+            action: { label: "Undo", onclick: async () => { await putBack?.(); go(`#/dish/${existing.id}`); toast(`${existing.name} is back.`, { emoji: "↩️" }); } },
+          });
           go("#/menu", { replace: true });
         },
       }, "🗑️ Delete this dish")

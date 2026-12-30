@@ -2,11 +2,11 @@
 // fill the week with favorites (no AI), or have Claude plan it.
 import { h, openSheet, toast, confetti, confirmSheet, clearChildren, prettyDate, once, downloadFile, minutesText } from "../ui.js";
 import { MEALS, cuisineOf } from "../seed.js";
-import { dateKey, fromKey, addDays, weekStart, weekDays, fillWithFavorites, isFavorite, suggestDishes, weekCalendar } from "../planner.js";
+import { dateKey, fromKey, addDays, weekStart, weekDays, fillWithFavorites, storeItems, isFavorite, suggestDishes, weekCalendar } from "../planner.js";
 import { keyIngredients } from "../recipe.js";
 import {
   state, enabledMeals, getSlot, slotDishes, saveSlot, setSlotDishes, saveDish, dishList, members, memberById,
-  removeWish, wishLabel, planHistory, go, refresh, snapshotSlots, snapshotDays, restoreSlots, moveSlot, moveSpots, planLeftovers,
+  removeWish, restoreWish, wishLabel, planHistory, go, refresh, snapshotSlots, snapshotDays, restoreSlots, moveSlot, moveSpots, planLeftovers,
   freezer, planFromFreezer, cookPrefs, lunchInTheWay, copyWeek, saveSettings, haveNames, safeForAll,
 } from "../store.js";
 import { grownUp, dishArt, pickDishes, stepper, chip, progressSheet, needKeySheet, icon } from "../components.js";
@@ -27,8 +27,8 @@ const showPast = {};
 // ---------- One meal spot ----------
 
 /** Says what changed, with an Undo that puts the spots back. */
-function changed(message, snapshot, emoji = "🔄") {
-  toast(message, { emoji, action: { label: "Undo", onclick: async () => { await restoreSlots(snapshot); refresh(); } } });
+function changed(message, snapshot, emoji = "🔄", alsoUndo = null) {
+  toast(message, { emoji, action: { label: "Undo", onclick: async () => { await restoreSlots(snapshot); await alsoUndo?.(); refresh(); } } });
 }
 
 const itemBadge = (item) => (item.leftover ? " 🍱" : item.fromFreezer ? " 🧊" : "");
@@ -268,12 +268,17 @@ async function fillFavoritesNow(days) {
   // What's already planned this week, so the new dinners balance with it.
   const planned = days.flatMap((d) => MEALS.flatMap((m) => slotDishes(getSlot(dateKey(d), m.key)).map((i) => ({ date: dateKey(d), meal: m.key, dishId: i.dish.id }))));
   const snap = snapshotDays(days);
-  const picks = fillWithFavorites({ dishes: dishList().filter(safeForAll), empty, wishes, recentIds, planned, cuisineOf });
+  const have = state.settings.have || [];
+  const picks = fillWithFavorites({ dishes: dishList().filter(safeForAll), empty, wishes, recentIds, planned, have, cuisineOf });
   for (const p of picks) await setSlotDishes(p.date, p.meal, p.sideId ? [p.dishId, p.sideId] : [p.dishId]);
   const chosen = new Set(picks.map((p) => p.dishId));
-  for (const w of wishes) if (chosen.has(w.dishId)) await removeWish(w.id);
+  const granted = wishes.filter((w) => chosen.has(w.dishId));
+  for (const w of granted) await removeWish(w.id);
   confetti(["🎲", "⭐", "🍚", "🥕"]);
-  changed(`Filled ${picks.length} meals with family favorites!`, snap, "🎲");
+  // The picks share ingredients, so say how short the shopping is.
+  const weekDishes = [...planned.map((p) => p.dishId), ...picks.flatMap((p) => [p.dishId, p.sideId])].map((id) => state.dishes.get(id)).filter(Boolean);
+  const toBuy = storeItems(weekDishes, have);
+  changed(`Filled ${picks.length} meals. They share ingredients, so about ${toBuy} thing${toBuy === 1 ? "" : "s"} to buy.`, snap, "🎲", async () => { for (const w of granted) await restoreWish(w); });
   refresh();
 }
 
@@ -666,7 +671,14 @@ function wishesBar() {
         h("button.wish-main", {
           onclick: () => (dish ? go(`#/dish/${dish.id}`) : toast(`${who?.name || "Someone"} wished for "${w.text}". Add it from the Menu tab!`, { emoji: "🙋", ms: 4000 })),
         }, `${who?.avatar || "🙂"} ${wishLabel(w)}`),
-        h("button.wish-x", { "aria-label": "Remove wish", onclick: async () => { await removeWish(w.id); refresh(); } }, "✕"),
+        h("button.wish-x", {
+          "aria-label": "Remove wish",
+          onclick: async () => {
+            await removeWish(w.id);
+            refresh();
+            toast(`${wishLabel(w)} is off the wish list.`, { emoji: "🙋", action: { label: "Undo", onclick: async () => { await restoreWish(w); refresh(); } } });
+          },
+        }, "✕"),
       );
     })),
   );

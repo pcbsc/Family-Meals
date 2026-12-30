@@ -160,10 +160,19 @@ export function viewShop({ params, setCleanup }) {
         addExtra: (text) => saveShopping({ ...shop, extras: [...shop.extras, { id: db.newId("x-"), text, checked: false }] }),
         toggleExtra: (x) => saveShopping({ ...shop, extras: shop.extras.map((e) => (e.id === x.id ? { ...e, checked: !e.checked } : e)) }),
         removeExtra: (x) => saveShopping({ ...shop, extras: shop.extras.filter((e) => e.id !== x.id) }),
-        untickAll: () => saveShopping({ ...shop, checked: {}, extras: shop.extras.map((e) => ({ ...e, checked: false })) }),
+        // Both give back an Undo.
+        untickAll: async () => {
+          await saveShopping({ ...shop, checked: {}, extras: shop.extras.map((e) => ({ ...e, checked: false })) });
+          return () => saveShopping(shop);
+        },
         done: async (names) => {
+          const had = { have: [...(state.settings.have || [])], haveAt: { ...(state.settings.haveAt || {}) } };
           await addToHave(names);
           await saveShopping({ ...shop, checked: {}, extras: shop.extras.filter((e) => !e.checked) });
+          return async () => {
+            await saveSettings(had);
+            await saveShopping(shop);
+          };
         },
       };
     }
@@ -437,16 +446,25 @@ export function viewShop({ params, setCleanup }) {
           onclick: async () => {
             if (!tickedCount) return toast("Tick what you bought first, then tap Done shopping.", { emoji: "☝️" });
             const names = boughtNames(items, list.extras, list.ticked);
-            await list.done(names);
-            toast(names.length ? `${names.length} thing${names.length === 1 ? "" : "s"} added to "what we have".` : "All done!", { emoji: "🏠" });
+            const undo = await list.done(names);
+            let putAway = null;
+            toast(names.length ? `${names.length} thing${names.length === 1 ? "" : "s"} added to "what we have".` : "All done!", {
+              emoji: "🏠", action: undo ? { label: "Undo", onclick: async () => { putAway?.close(); await undo(); draw(); } } : null,
+            });
             draw();
             // Where it all goes, and how long it keeps.
-            putAwaySheet(names.map((n) => items.find((i) => i.key === n)?.name || n));
+            putAway = putAwaySheet(names.map((n) => items.find((i) => i.key === n)?.name || n));
           },
         }, icon("home-white"), "Done shopping"),
         h("button.btn.primary.shop-send", { onclick: () => sendList(items, list) }, icon("share-white"), "Send the list"),
       ),
-      tickedCount ? h("button.btn.ghost.center-btn", { onclick: redrawAfter(() => list.untickAll()) }, "Untick all") : null,
+      tickedCount ? h("button.btn.ghost.center-btn", {
+        onclick: async () => {
+          const undo = await list.untickAll();
+          draw();
+          if (typeof undo === "function") toast("Unticked everything.", { emoji: "☐", action: { label: "Undo", onclick: async () => { await undo(); draw(); } } });
+        },
+      }, "Untick all") : null,
       h("p.muted.small.center", h("a", { href: "#/settings?sync=1" }, shared || paired() ? "📱 Manage phone sync" : "📱 Sync two phones")),
     ].filter(Boolean));
 
