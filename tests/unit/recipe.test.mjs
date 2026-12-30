@@ -270,3 +270,48 @@ test("allergies and dislikes are found in ingredients, sauces too, without look-
   assert.deepEqual(foodsIn({ ingredients: ["2 tbsp butter", "1 tbsp fish sauce", "4 shrimp"] }, "dairy; fish; shellfish").map((x) => x.food), ["dairy", "fish", "shellfish"]);
   assert.deepEqual(foodsIn(dish, ""), []);
 });
+
+test("sorts ingredients and directions pasted without headings", () => {
+  const r = parseRecipeText(`Garlic Butter Noodles
+8 oz spaghetti
+3 tbsp butter
+Salt and pepper to taste
+Parmesan, for serving
+Boil the pasta until tender, then drain.
+Melt the butter and cook the garlic for 1 minute.
+Toss with the pasta.
+Serve.`);
+  assert.equal(r.name, "Garlic Butter Noodles");
+  assert.deepEqual(r.ingredients, ["8 oz spaghetti", "3 tbsp butter", "Salt and pepper to taste", "Parmesan, for serving"]);
+  assert.deepEqual(r.steps, ["Boil the pasta until tender, then drain.", "Melt the butter and cook the garlic for 1 minute.", "Toss with the pasta.", "Serve."]);
+});
+
+test("finds the directions after an Ingredients heading with no Directions heading", () => {
+  const r = parseRecipeText(`Chicken Fried Rice
+Ingredients
+3 cups cooked rice
+2 eggs
+Scramble the eggs in a hot pan and set aside.
+Fry the rice for 5 minutes, then add the eggs.`);
+  assert.deepEqual(r.ingredients, ["3 cups cooked rice", "2 eggs"]);
+  assert.equal(r.steps.length, 2);
+});
+
+test("leaves out a website's recipe-card buttons and keeps its notes", () => {
+  const r = parseRecipeText(`Cheesy Beef Skillet
+Prep Time 10 mins
+Ingredients
+1x2x3x
+1 pound ground beef
+2 cups shredded cheese
+Instructions
+Brown the beef over medium heat, about 8 minutes.
+Drain the fat.
+Notes
+Leftovers keep 3 days in the fridge.
+Nutrition
+Calories: 450kcal`);
+  assert.deepEqual(r.ingredients, ["1 pound ground beef", "2 cups shredded cheese"]);
+  assert.deepEqual(r.steps, ["Brown the beef over medium heat, about 8 minutes.", "Drain the fat."]);
+  assert.equal(r.notes, "Leftovers keep 3 days in the fridge.");
+});

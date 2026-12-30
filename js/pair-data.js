@@ -8,6 +8,7 @@ const pick = (obj, fields) => Object.fromEntries(fields.split(" ")
   .filter((f) => obj[f] !== undefined).map((f) => [f, obj[f]]));
 const fields = "id seedKey name nameKo emoji description meals categories cuisine servings prepMinutes cookMinutes spicy ingredients steps sourceName sourceUrl videoUrl";
 const itemFields = "dishId servings leftover extraFor fromFreezer";
+const wishFields = "dishId text memberId createdAt";
 const date = /^\d{4}-\d{2}-\d{2}$/;
 const safe = (s) => typeof s === "string" && s.length > 0 && s.length <= 512 && !Object.hasOwn(Object.prototype, s);
 
@@ -24,6 +25,8 @@ export function sharedValues(s) {
     for (const r of w.recipes || []) values.set(key("recipe", w.id, r.dishId), r.servings || 4);
     for (const [k, tick] of Object.entries(w.checked || {})) if (tick) values.set(key("tick", w.id, k), true);
   }
+  // The kids' wishes, so both grown-ups see them.
+  for (const w of s.wishes || []) values.set(key("wish", w.id), pick(w, wishFields));
   // "Done shopping" moves checked foods here, hiding them on both lists.
   for (const name of s.settings.have || []) {
     const id = normalizeItemName(name);
@@ -53,6 +56,7 @@ export function cardsFor(s, rows) {
     const [kind, id, sub] = JSON.parse(k);
     if (kind === "fav") ids.add(id);
     if (kind === "recipe") ids.add(sub);
+    if (kind === "wish" && v.dishId) ids.add(v.dishId);
     if (kind === "plan") {
       for (const i of v.items) ids.add(i.dishId);
       for (const i of v.choices) ids.add(i);
@@ -68,6 +72,9 @@ function valid(kind, id, sub, v) {
   if (kind === "plan") return /^\d{4}-\d{2}-\d{2}\|(breakfast|lunch|dinner|snack)$/.test(id) &&
     (v === null || (typeof v?.date === "string" && slotId(v.date, v.meal) === id && Array.isArray(v.items) &&
       v.items.every(i => safe(i?.dishId)) && Array.isArray(v.choices) && v.choices.every(safe)));
+  if (kind === "wish") return v === null || (Number.isFinite(v?.createdAt) &&
+    (v.dishId == null || safe(v.dishId)) && (v.text == null || (typeof v.text === "string" && v.text.length <= 300)) &&
+    (v.memberId == null || safe(v.memberId)) && !!(v.dishId || v.text));
   if (!date.test(id) || !safe(sub)) return false;
   if (kind === "tick") return v === null || v === true;
   if (kind === "extra") return v === null || (typeof v?.text === "string" && typeof v.checked === "boolean");
@@ -78,7 +85,7 @@ function valid(kind, id, sub, v) {
 // never travel with the shared recipe cards. Existing recipes stay local.
 export function merge(s, cfg, incoming, cards) {
   const rows = { ...cfg.rows };
-  const writes = { dishes: new Map(), plan: new Map(), shopping: new Map(), settings: new Map() };
+  const writes = { dishes: new Map(), plan: new Map(), shopping: new Map(), wishes: new Map(), settings: new Map() };
   const lookup = new Map(cards.map(d => [d.id, d]));
   const ensure = id => {
     if (writes.dishes.has(id)) return writes.dishes.get(id);
@@ -111,6 +118,9 @@ export function merge(s, cfg, incoming, cards) {
       for (const i of v?.items || []) ensure(i.dishId);
       for (const i of v?.choices || []) ensure(i);
       writes.plan.set(id, v ? { ...v, id, updatedAt: at } : null);
+    } else if (kind === "wish") {
+      if (v?.dishId) ensure(v.dishId);
+      writes.wishes.set(id, v ? { ...v, id } : null);
     } else if (kind === "have") {
       const settings = writes.settings.get("main")?.value || s.settings;
       const have = (settings.have || []).filter(n => normalizeItemName(n) !== id);

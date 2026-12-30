@@ -758,7 +758,7 @@ export function viewWelcome({ params }) {
       });
       if (withStarters) await addStarterDishes();
       confetti();
-      go(params.has("shared") ? "#/add?shared=1" : "#/today", { replace: true });
+      go("#/today", { replace: true });
     });
     body.append(
       h("div.step-note", "2 of 2 · Recipes"),

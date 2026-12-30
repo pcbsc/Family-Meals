@@ -2,8 +2,8 @@
 // and keeps the tab bar in step.
 import { h, toast } from "./ui.js";
 import { state, loadAll, setRedraw, saveSettings, go, addNewStarters } from "./store.js";
-import { askToKeepData, putSharedItem } from "./db.js";
-import { isApp, listenForShares } from "./native.js";
+import { askToKeepData } from "./db.js";
+import { isApp } from "./native.js";
 import { viewToday } from "./views/today.js";
 import { viewTrending } from "./views/trending.js";
 import { viewWeek } from "./views/week.js";
@@ -67,7 +67,7 @@ async function render({ keepScroll = false } = {}) {
   const raw = location.hash.replace(/^#/, "") || "/today";
   const [path, query = ""] = raw.split("?");
   // A join link works on a brand-new phone too.
-  if (!state.settings.onboarded && path !== "/welcome" && path !== "/join" && path !== "/pair") return go(path === "/add" && new URLSearchParams(query).has("shared") ? "#/welcome?shared=1" : "#/welcome", { replace: true });
+  if (!state.settings.onboarded && path !== "/welcome" && path !== "/join" && path !== "/pair") return go("#/welcome", { replace: true });
   const route = ROUTES.find((r) => r.re.test(path)) || ROUTES[0];
   if (keepScroll && route === currentRoute && route.still) return;
 
@@ -172,12 +172,9 @@ async function start() {
   if (fresh.added) toast(`${fresh.added} new recipes are on the menu! Tap New in Menu to see the latest.`, { emoji: "🔥", ms: 5000 });
   else if (fresh.videos) toast(`${fresh.videos} of our dishes now have a cooking video.`, { emoji: "📺", ms: 5000 });
   // The Android app has its files built in; the website keeps working offline through the service worker.
-  if (isApp) {
-    listenForShares(async (item) => {
-      const id = await putSharedItem(item);
-      go(`#/add?shared=1&id=${id}`);
-    });
-  } else if ("serviceWorker" in navigator) {
+  // Shares that arrived before sharing to the app was removed aren't needed anymore.
+  indexedDB.deleteDatabase("family-menu-inbox");
+  if (!isApp && "serviceWorker" in navigator) {
     // A new version installs in the background; offer it instead of reloading mid-recipe.
     const hadOne = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {

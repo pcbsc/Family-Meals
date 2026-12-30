@@ -73,22 +73,3 @@ export function appKeepAwake(on) {
   return true;
 }
 
-/**
- * Things shared to the app from Android's Share menu: { title, text, image }.
- * onItem gets the one that opened the app, and every one after that.
- */
-export function listenForShares(onItem) {
-  const p = plugin("SharedText");
-  if (!p) return;
-  const take = async (item) => {
-    if (!item || (!item.text && !item.image)) return;
-    let image = null;
-    if (item.image) {
-      const bytes = Uint8Array.from(atob(item.image), (c) => c.charCodeAt(0));
-      image = new File([bytes], "shared-image", { type: item.imageType || "image/jpeg" });
-    }
-    onItem({ title: item.title || "", text: item.text || "", url: "", image });
-  };
-  p.take().then(take).catch(() => {});
-  p.addListener("shared", take);
-}

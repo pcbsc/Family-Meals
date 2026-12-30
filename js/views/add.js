@@ -1,11 +1,11 @@
-// Add: bring in a recipe from a link (websites, Instagram, TikTok, YouTube), a
-// photo or screenshot, pasted text, or write our own. Edit: the recipe form.
+// Add: paste a recipe and the app fills in the form to check and save, or
+// write our own. Edit: the recipe form.
 import { h, toast, openSheet, confirmSheet, preparePhoto, pickImage, imageForClaude, clearChildren, once } from "../ui.js";
 import { MEALS, CATEGORIES, CUISINES, SPICE, cuisineOf } from "../seed.js";
 import { parseRecipeText, stripStepNumber, cleanLink, findLink } from "../recipe.js";
 import { autoReels, setAutoReels, captionTarget, lookupNotice, parseReelCaption, publicCaption } from "../reels.js";
 import { isVideoLink, videoInfo } from "../video.js";
-import { state, blankDish, saveDish, updateDish, deleteDish, addPhoto, go, redrawScreen, db } from "../store.js";
+import { state, blankDish, saveDish, updateDish, deleteDish, addPhoto, go, redrawScreen } from "../store.js";
 import { backHeader, stepper, chip, progressSheet, needKeySheet, dishArt } from "../components.js";
 
 function notFoundSheet(problem) {
@@ -23,7 +23,7 @@ function notFoundSheet(problem) {
 let importing = false;
 
 /** Asks Claude to make a recipe card, then opens the form to check and save it. */
-export async function runImport({ url = "", text = "", imageFile = null, sharedId }) {
+export async function runImport({ url = "", text = "", imageFile = null }) {
   if (!state.settings.apiKey) return needKeySheet("Reading recipes");
   if (importing) return;
   importing = true;
@@ -43,7 +43,7 @@ export async function runImport({ url = "", text = "", imageFile = null, sharedI
     });
     await progress.close();
     if (!result.found) return notFoundSheet(result.problem);
-    state.draft = { ...result.recipe, sharedId, confidence: result.confidence };
+    state.draft = { ...result.recipe, confidence: result.confidence };
     go("#/new?draft=1");
   } catch (err) {
     await progress.close();
@@ -51,14 +51,6 @@ export async function runImport({ url = "", text = "", imageFile = null, sharedI
   } finally {
     importing = false;
   }
-}
-
-// Keep links separate from captions. Android may repeat a URL in all three fields.
-function shareText(item) {
-  const link = findLink(item.url) || findLink(item.text) || findLink(item.title);
-  const parts = [item.title, item.text].map(v => (v || "").replaceAll(link, "").trim())
-    .filter(v => v && !/^(reel|instagram|instagram reel|tiktok|youtube|check out this (post|reel) on instagram[.!]?)$/i.test(v));
-  return [...new Set([...parts, link])].filter(Boolean).join("\n");
 }
 
 function readPost(value) {
@@ -72,193 +64,114 @@ function readPost(value) {
   return { url, caption, video, site };
 }
 
-// One request at most per distinct post while typing. A late response must
-// never overwrite an edit, another share, or a different screen.
-function reelReader(reviewButton) {
-  const panel = h("div.reel-reader", { "aria-live": "polite" });
-  let current, timer, controller, parsed;
-  const cache = new Map();
-  function stop() {
-    clearTimeout(timer);
-    controller?.abort();
-    controller = null;
-    reviewButton.textContent = "Review & save";
-  }
-  function showRecipe(recipe, caption, origin) {
-    parsed = recipe;
-    const n = recipe.ingredients.filter(s => !s.endsWith(":")).length;
-    const m = recipe.steps.length;
-    const count = (k, unit) => k + " " + unit + (k === 1 ? "" : "s");
-    const preview = h("details", h("summary", "Check caption"), h("p.reel-caption", caption));
-    panel.replaceChildren(h("strong", n || m ? count(n, "ingredient") + " · " + count(m, "step") : "No written recipe found"),
-      h("p.tip", n && m ? origin + " · Check amounts and times before saving."
-        : (n || m ? (n ? "Steps" : "Ingredients") + " missing. " : "") +
-          "Paste more text above or fill in the gaps when you review. Video and audio aren’t transcribed."), preview);
-  }
-  function unavailable(message, retry) {
-    panel.replaceChildren(h("p.tip", message + " Paste the caption above or keep the original link."));
-    if (retry) panel.append(h("button.btn.soft.small", { onclick: () => fetchPost(current) }, "Try again"));
-  }
-  async function fetchPost(target) {
-    stop();
-    if (!navigator.onLine) return unavailable("You’re offline.", true);
-    reviewButton.textContent = "Save link instead";
-    panel.replaceChildren(h("strong", { role: "status" }, "Reading the public caption…"));
-    const task = controller = new AbortController();
-    const timeout = setTimeout(() => task.abort(), 12000);
-    try {
-      const caption = await publicCaption(target, task.signal);
-      if (controller !== task) return;
-      if (!caption) return unavailable("No public caption was available.", false);
-      cache.set(target, caption);
-      showRecipe(parseReelCaption(caption), caption, "From Instagram");
-    } catch (err) {
-      if (controller !== task) return;
-      unavailable(err.message === "limit" ? "Free lookup limit reached. Try later." :
-        "Couldn’t read this caption for free.", err.message !== "limit");
-    } finally {
-      clearTimeout(timeout);
-      if (controller === task) stop();
-    }
-  }
-  function update({ video, caption }) {
-    const target = captionTarget(video);
-    const local = video?.site === "instagram" ? parseReelCaption(caption) : null;
-    if (local && (local.ingredients.length || local.steps.length)) {
-      stop();
-      current = null;
-      return showRecipe(local, caption, "From shared text");
-    }
-    if (target && current === target) return;
-    stop();
-    parsed = null;
-    current = target;
-    panel.replaceChildren();
-    if (!local) return;
-    if (!target) return unavailable("This is a redirect link. Copy the link from the original Reel.", false);
-    if (cache.has(target)) return showRecipe(parseReelCaption(cache.get(target)), cache.get(target), "From Instagram");
-    if (autoReels()) {
-      reviewButton.textContent = "Save link instead";
-      panel.append(h("p.tip", "Looking for a recipe…"));
-      timer = setTimeout(() => fetchPost(target), 350);
-    } else {
-      panel.append(h("strong", "Get recipes from Reels"),
-        h("p.tip", lookupNotice + " Turn this off in Settings anytime."),
-        h("button.btn.soft.wide", { onclick: () => {
-          if (!setAutoReels(true)) toast("This browser can only read the caption once.");
-          fetchPost(target);
-        } }, "Turn on free auto-import"));
-    }
-  }
-  return { panel, update, stop, recipe: () => parsed };
+// Sorts pasted text both ways (recipe pages and social captions) and keeps
+// whichever found more.
+function sortRecipe(text) {
+  const a = parseRecipeText(text);
+  const b = parseReelCaption(text);
+  const found = (r) => r.ingredients.filter((x) => !x.endsWith(":")).length + r.steps.length;
+  return found(b) > found(a) ? { ...b, name: b.name || a.name, notes: a.notes } : a;
 }
+const foundAny = (r) => r.ingredients.length > 0 || r.steps.length > 0;
 
-export async function viewAdd({ params, setCleanup }) {
-  const inbox = await db.sharedItems();
-  const shared = params.get("shared") && (params.has("id")
-    ? inbox.find(item => item.id === params.get("id")) : inbox[0]);
-  const waiting = inbox.filter(item => item !== shared);
-  let photo = shared?.image || null;
-  let preview;
-  const reviewButton = h("button.btn.primary.big.wide", { onclick: () => review() }, "Review & save");
-  const reels = reelReader(reviewButton);
-  setCleanup(() => { reels.stop(); if (preview) URL.revokeObjectURL(preview); });
-  const attachment = h("div");
-  const source = h("div");
+/** Paste a recipe and the app fills in the recipe form, ready to check and save. No Claude needed. */
+export function viewAdd({ setCleanup }) {
+  const status = h("div.add-status", { role: "status", "aria-live": "polite" });
+  let reading = null;
+  setCleanup?.(() => reading?.abort());
+  let before = 0;
   const box = h("textarea.text", {
-    rows: 4, value: shared ? shareText(shared) : "",
-    placeholder: "Paste a link, caption or recipe",
-    "aria-label": "Link or recipe", oninput: showSource,
+    rows: 8,
+    placeholder: "Paste a recipe here: its name, ingredients and directions",
+    "aria-label": "Recipe",
+    // Pasting (or a keyboard's clipboard button) fills in the recipe straight away.
+    oninput: (e) => {
+      status.replaceChildren();
+      const grew = box.value.length - before;
+      before = box.value.length;
+      if (e.inputType === "insertFromPaste" || grew > 40) fill(true);
+    },
   });
-  function showSource() {
-    const post = readPost(box.value);
-    const { url, site } = post;
-    reels.update(post);
-    clearChildren(source);
-    if (!url) return;
-    const existing = [...state.dishes.values()].find(d => d.sourceUrl === url);
-    source.append(h("p.tip", existing
-      ? ["Already saved · ", h("a", { href: "#/dish/" + existing.id }, existing.name)]
-      : ["🔗 ", h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, site + " ↗"),
-        site === "Instagram" ? "" : " · Add the caption above to include ingredients and steps."]));
+
+  function open({ url, video, site }, r, sorted) {
+    state.draft = {
+      ...blankDish(), ...r, servings: r.servings || state.settings.servings,
+      name: r.name || (site ? `${site} recipe` : ""),
+      sourceName: site, sourceUrl: url, videoUrl: video ? url : "",
+      confidence: sorted ? (r.ingredients.length && r.steps.length ? "sorted" : "partial") : url ? "link" : "sorted",
+    };
+    go("#/new?draft=1");
   }
-  function showPhoto() {
-    if (preview) URL.revokeObjectURL(preview);
-    clearChildren(attachment);
-    if (!photo) return;
-    preview = URL.createObjectURL(photo);
-    attachment.append(h("div.row.wrap", h("img.pending-photo", { src: preview, alt: "Shared screenshot" }),
-      h("button.btn.soft.small", { onclick: () => { photo = null; showPhoto(); } }, "Remove photo")));
+
+  // Just a link: say how to get the recipe's words, or keep the link on its own.
+  function onlyLink(post, reel) {
+    const offerReel = reel && !autoReels();
+    status.replaceChildren(
+      h("p", "That's only a link. Open it, copy the recipe (the ingredients and directions), and paste that here."),
+      h("div.row.wrap",
+        offerReel ? h("button.btn.soft.small", { onclick: () => { setAutoReels(true); fill(); } }, "Read the Reel's caption for free") : null,
+        h("button.btn.ghost.small", { onclick: () => open(post, blankDish(), false) }, "Save just the link")),
+      offerReel ? h("p.tip", lookupNotice) : null,
+    );
   }
-  showSource();
-  showPhoto();
+
+  async function fill(pasted = false) {
+    const text = box.value.trim();
+    if (!text) return toast("Paste a recipe first.", { emoji: "📋" });
+    if (reading) return;
+    const post = readPost(text);
+    let r = sortRecipe(post.caption);
+    // A Reel link on its own: its public caption may have the recipe.
+    const reel = post.video?.site === "instagram" ? captionTarget(post.video) : "";
+    if (!foundAny(r) && reel && autoReels()) {
+      status.replaceChildren(h("p", "Reading the Reel's caption…"));
+      const task = (reading = new AbortController());
+      const timer = setTimeout(() => task.abort(), 12000);
+      try {
+        const caption = await publicCaption(reel, task.signal);
+        if (caption) r = sortRecipe(caption);
+      } catch {
+        // Falls through to the tip below.
+      } finally {
+        clearTimeout(timer);
+        if (reading === task) reading = null;
+      }
+      if (!box.isConnected) return;
+      status.replaceChildren();
+    }
+    if (foundAny(r)) return open(post, r, true);
+    if (post.url && post.caption.length < 30) return onlyLink(post, reel);
+    if (pasted) {
+      status.replaceChildren(h("p", "Couldn't find ingredients or directions in that. Paste the whole recipe, or tap Fill in the recipe to type the rest yourself."));
+      return;
+    }
+    // Nothing to sort: the words go in the notes, to type up.
+    open(post, { ...blankDish(), notes: post.caption }, false);
+  }
 
   const paste = async () => {
     try {
       const value = (await navigator.clipboard.readText()).trim();
       if (!value) throw new Error("Empty");
-      box.value = [box.value.trim(), value].filter(Boolean).join("\n");
-      showSource();
+      box.value = value;
+      before = value.length;
+      fill(true);
     } catch {
       box.focus();
       toast("Press and hold in the box, then tap Paste.", { emoji: "📋" });
     }
   };
-  const review = once(async () => {
-    const { url, caption, video, site } = readPost(box.value);
-    if (!url && !caption && !photo) return toast("Add a link, recipe or screenshot first.", { emoji: "📋" });
-    const recipe = reels.recipe();
-    const sharedText = site === "Instagram" ? parseReelCaption(caption) : null;
-    let attached;
-    if (photo) {
-      try { attached = await preparePhoto(photo); }
-      catch { return toast("Couldn’t open that photo. Try a JPG or PNG.", { emoji: "📸" }); }
-    }
-    const parsed = recipe || sharedText || parseRecipeText(caption);
-    const sorted = parsed.ingredients.length || parsed.steps.length;
-    state.draft = {
-      ...blankDish(), ...parsed, servings: parsed.servings || state.settings.servings,
-      name: parsed.name || sharedText?.name || (site ? site + " recipe" : attached ? "Recipe screenshot" : ""),
-      sourceName: site, sourceUrl: url, videoUrl: video ? url : "",
-      notes: caption && !sorted && caption !== parsed.name ? caption : "",
-      confidence: sorted && site === "Instagram" && (!parsed.steps.length || !parsed.ingredients.length) ? "partial" : sorted ? "sorted" : url ? "link" : attached ? "photo" : "sorted",
-      sharedId: shared?.id, attached,
-    };
-    go("#/new?draft=1");
-  });
-  const choosePhoto = async () => {
-    const file = await pickImage();
-    if (file) { photo = file; showPhoto(); box.scrollIntoView({ block: "center" }); }
-  };
-  const discard = async id => {
-    if (!await confirmSheet("Remove this unsaved share?", { yes: "Remove", danger: true })) return;
-    await db.removeSharedItem(id);
-    if (shared?.id === id) go("#/add", { replace: true });
-    else redrawScreen();
-  };
 
   return h("div.screen.add",
     backHeader("➕ Add a dish", { back: "#/menu" }),
     h("section.card.add-card",
-      h("div.row.wrap", h("h2.grow", shared ? "Shared with you" : "From a post or recipe"),
-        h("button.btn.soft.small", { onclick: paste }, "📋 Paste")),
-      box, source, reels.panel, attachment, reviewButton,
-      state.settings.apiKey ? h("button.btn.soft.wide", { onclick: () => {
-        const { url, caption } = readPost(box.value);
-        if (!url && !caption && !photo) return toast("Add a link, recipe or screenshot first.");
-        runImport({ url, text: caption, imageFile: photo, sharedId: shared?.id });
-      } }, "✨ Get the recipe with Claude") : null,
-      shared ? h("button.btn.ghost", { onclick: () => discard(shared.id) }, "Discard share")
-        : h("p.tip", "In Instagram, tap ", h("strong", "Share → More → Family Menu"), ". If it’s missing, copy the link and paste it here."),
+      h("div.row.wrap", h("h2.grow", "Paste a recipe"), h("button.btn.soft.small", { onclick: paste }, "📋 Paste")),
+      box,
+      status,
+      h("button.btn.primary.big.wide", { onclick: () => fill() }, "📝 Fill in the recipe"),
+      h("p.tip", "Copy a recipe from a website, a caption or a note, with its ingredients and directions, and paste it here. The app fills in the recipe for you to check and save."),
     ),
-    waiting.length ? h("section.card.add-card", h("h2", "Waiting to be saved"),
-      waiting.map(item => h("div.row",
-        h("a.grow", { href: "#/add?shared=1&id=" + encodeURIComponent(item.id) },
-          shareText(item).slice(0, 80) || "Shared photo"),
-        h("button.round", { "aria-label": "Discard share", onclick: () => discard(item.id) }, "✕")))) : null,
     h("div.add-choices",
-      h("button.add-choice", { onclick: choosePhoto },
-        h("span.add-emoji", "📸"), "Photo or screenshot"),
       h("button.add-choice", { onclick: () => { state.draft = null; go("#/new"); } },
         h("span.add-emoji", "✍️"), "Write our own recipe"),
       h("button.add-choice", { onclick: () => go("#/discover") },
@@ -415,7 +328,6 @@ export function viewEdit({ match, params }) {
       saved = await saveDish(fields);
       for (const p of pendingPhotos) await addPhoto(saved.id, p);
     }
-    if (f.sharedId) await db.removeSharedItem(f.sharedId);
     unsaved.delete(formKey);
     state.draft = null;
     const linkNote = (typedLink && !f.sourceUrl ? " (The link didn't look like a web address, so it was left out.)" : "")
@@ -470,7 +382,6 @@ export function viewEdit({ match, params }) {
         onclick: async () => {
           if (!(await confirmSheet(`Delete ${existing.name} from our menu? Its photos go too.`, { yes: "Delete", danger: true }))) return;
           await deleteDish(existing.id);
-          if (f.sharedId) await db.removeSharedItem(f.sharedId);
     unsaved.delete(formKey);
           toast(`${existing.name} was deleted.`, { emoji: "🗑️" });
           go("#/menu", { replace: true });

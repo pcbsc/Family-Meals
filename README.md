@@ -169,8 +169,7 @@ your own device and are never uploaded to GitHub.
 ### Or: the real Android app
 
 There is also a proper Android app (an APK) that you install like any other app. It works
-the same as the website, plus: it opens straight from the app drawer, appears in the Share
-menu for links, posts and screenshots, reads recipes aloud with Android's own voice, keeps
+the same as the website, plus: it opens straight from the app drawer, reads recipes aloud with Android's own voice, keeps
 the screen on while cooking, and saves backups and calendar files through Android's share
 sheet (pick **Drive**, **Gmail** or **Files**).
 
@@ -218,20 +217,24 @@ dish's name, description and ingredients. When planning a week: your
 dish names and ratings, the food notes in Settings, and the family's first names (so the
 plan can say who asked for what). Nothing else is sent to Claude.
 
-## Sharing recipes from Instagram or TikTok
+## Adding a recipe: copy and paste
 
-In Chrome on Android, open [Family Menu](https://pcbsc.github.io/Family-Meals/) and choose **⋮ → Add to Home screen → Install**. A simple shortcut or downloaded HTML file can use the paste option.
+1. Copy a recipe from a website, a caption or a note: its name, ingredients and directions.
+   On a website, the **Print** or **Jump to recipe** view is easiest to copy.
+2. In Family Menu, go to **Menu → ➕ Add** and paste it (or tap **📋 Paste**).
+3. The app fills in the recipe by itself: the name, servings, ingredients, steps and any
+   notes. Headings like "Ingredients" and "Directions" help, but lists without them work too.
+4. Check it, fix anything that's off, and tap **💾 Save**.
 
-1. On a post, tap **Share → More → Family Menu**. If it isn't listed, **Copy link** and go to [Menu → Add](https://pcbsc.github.io/Family-Meals/#/add) → **Paste**.
-2. On the first Instagram link, tap **Turn on free auto-import**. You can also switch this on or off in **Settings → Instagram recipes** on each phone.
-3. When a Reel includes written recipe details, check the ingredient and step counts. Tap **Check caption** to see the source, then **Review & save** to fix any errors before tapping **Save**.
-4. Search Menu by dish or source, such as Instagram. To return to an unfinished Android share, open **Menu → Add → Waiting to be saved** on the same phone.
+It's all done on the phone, free, with no Claude key needed.
 
-**How free imports work**
-
-Family Menu processes recipe text included in a share on your device. With auto-import enabled, a link without recipe text triggers a request for the public Instagram caption. Microlink sees your IP address and the post's canonical embed address. The request excludes tracking parameters, Instagram credentials, family data and photos. The switch is local to this browser. Free limits and Instagram availability can prevent lookup. No paid service runs automatically.
-
-If the post is private, uses a redirect token, has no public recipe, or only shows the method in the video, paste the written caption or add missing details by hand. You can still save a link or screenshot. The app doesn't transcribe video or audio. If you configured a Claude key, tapping **Get the recipe with Claude** sends the content for optional paid extraction.
+**Just a link?** The app can't open web pages itself, so it says how to copy the recipe, or
+you can save just the link (a video link becomes the dish's video). For an **Instagram Reel**,
+tap **Read the Reel's caption for free** once; after that, a pasted Reel link fills in from its
+public caption. You can turn this off in **Settings → Instagram recipes**. Microlink sees your
+IP address and the post's public embed address, nothing else, and free limits apply. Private
+posts, redirect links and recipes only spoken in the video can't be read: paste the written
+caption or type the missing parts.
 
 ## Videos
 
@@ -276,7 +279,7 @@ can be closed. Wait for **Saved online** after edits. That means a relay accepte
 not that the other phone has already read it. If you closed too quickly or were offline,
 open the editing phone again online so it can finish.
 
-Both modes combine favorites, grocery items, checkmarks, foods already at home and meal slots.
+Both modes combine favorites, the kids' wishes, grocery items, checkmarks, foods already at home and meal slots.
 The app includes recipe details for shared items. On the first merge the inviting phone wins
 ties for a meal slot. Later edits to the same item use the newer timestamp. Keep clocks automatic.
 Family profiles, personal notes, photos, PINs, ratings and API keys stay local.
@@ -429,7 +432,7 @@ A static web app with no build step. Open `index.html` through any web server.
 | `vendor/` | The official Anthropic SDK bundled as one module |
 | `js/storage.js`, `js/storage-data.js`, `js/views/keep.js` | The food storage guide: matching ingredient names to it, the data with sources, and the guide screen and quiz |
 | `js/native.js` | In the Android app only: files, sharing, reading aloud and keep-awake through Capacitor plugins, and posts shared from other apps |
-| `android/`, `capacitor.config.json` | The Android app ([Capacitor](https://capacitorjs.com)): `SharedTextPlugin.java` receives the Share menu |
+| `android/`, `capacitor.config.json` | The Android app ([Capacitor](https://capacitorjs.com)) |
 | `.github/workflows/android.yml` | Builds and signs the APK on every push to `main` and publishes it as the `app-latest` release |
 
 ```sh

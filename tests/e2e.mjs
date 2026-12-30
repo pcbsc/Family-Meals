@@ -233,6 +233,17 @@ async function setupFirebase(ctx) {
 }
 await setupFirebase(context);
 
+// Claude reads links only from "Ideas from famous cooks" now (the Add screen
+// sorts pasted recipes itself), so these checks ask it directly.
+async function claudeImport(text) {
+  await page.evaluate(async (t) => {
+    const { runImport } = await import("./js/views/add.js");
+    const { findLink } = await import("./js/recipe.js");
+    const url = findLink(t);
+    void runImport({ url, text: t.replace(url, "").trim() });
+  }, text);
+}
+
 // ---------- The walk-through ----------
 
 await check("first run sets up the family and the starter menu", async () => {
@@ -503,8 +514,7 @@ await check("an Instagram link imports through Claude's web tools (with a pause)
       ], "pause_turn")
       : sse([{ type: "tool_use", id: "toolu_1", name: "save_recipe", input: { found: true, problem: "", confidence: "adapted", recipe: recipe({ videoUrl: "https://www.youtube.com/watch?v=MadeUpVid01" }) } }], "tool_use");
   await page.goto(BASE + "#/add");
-  await page.getByLabel("Link or recipe").fill("https://www.instagram.com/reel/abc/");
-  await page.getByText("Get the recipe").click();
+  await claudeImport("https://www.instagram.com/reel/abc/");
   await page.getByText("💬 Reading the reel's caption for the recipe.").first().waitFor();
   await page.locator(".screen.edit").waitFor();
   assert.equal(await page.locator(".form input.text").first().inputValue(), "Tteokguk");
@@ -537,8 +547,7 @@ await check("if the API turns down the newer options, it asks again without them
       ? { status: 400, error: { type: "error", error: { type: "invalid_request_error", message: "fallbacks: Extra inputs are not permitted" } } }
       : sse([{ type: "tool_use", id: "toolu_f", name: "save_recipe", input: { found: true, problem: "", confidence: "exact", recipe: recipe({ name: "Hotteok" }) } }], "tool_use");
   await page.goto(BASE + "#/add");
-  await page.getByLabel("Link or recipe").fill("https://seonkyounglongest.com/hotteok/");
-  await page.getByText("Get the recipe").click();
+  await claudeImport("https://seonkyounglongest.com/hotteok/");
   await page.locator(".screen.edit").waitFor();
   assert.equal(await page.locator(".form input.text").first().inputValue(), "Hotteok");
   assert.equal(calls.length, 2);
@@ -554,8 +563,7 @@ await check("an answer that doesn't fit the card is thrown away and asked again"
       ? sse([{ type: "tool_use", id: "toolu_s", name: "save_recipe", input: { found: true } }], "schema_enforcement_failed")
       : sse([{ type: "tool_use", id: "toolu_s2", name: "save_recipe", input: { found: true, problem: "", confidence: "exact", recipe: recipe({ name: "Japchae" }) } }], "tool_use");
   await page.goto(BASE + "#/add");
-  await page.getByLabel("Link or recipe").fill("https://seonkyounglongest.com/japchae/");
-  await page.getByText("Get the recipe").click();
+  await claudeImport("https://seonkyounglongest.com/japchae/");
   await page.locator(".screen.edit").waitFor();
   assert.equal(await page.locator(".form input.text").first().inputValue(), "Japchae");
   assert.equal(calls.length, 2);
@@ -570,8 +578,7 @@ await check("an account that can't use the newest model gets the one before it",
       ? { status: 404, error: { type: "error", error: { type: "not_found_error", message: "model: claude-opus-5-6" } } }
       : sse([{ type: "tool_use", id: "toolu_m", name: "save_recipe", input: { found: true, problem: "", confidence: "exact", recipe: recipe({ name: "Kimbap" }) } }], "tool_use");
   await page.goto(BASE + "#/add");
-  await page.getByLabel("Link or recipe").fill("https://seonkyounglongest.com/kimbap/");
-  await page.getByText("Get the recipe").click();
+  await claudeImport("https://seonkyounglongest.com/kimbap/");
   await page.locator(".screen.edit").waitFor();
   assert.equal(await page.locator(".form input.text").first().inputValue(), "Kimbap");
   assert.deepEqual(calls.map((c) => c.body.model), ["claude-opus-5-6", "claude-opus-5-5"]);
@@ -581,29 +588,17 @@ await check("an account that can't use the newest model gets the one before it",
 await check("a post with no recipe explains what to do", async () => {
   reply = () => sse([{ type: "tool_use", id: "toolu_2", name: "save_recipe", input: { found: false, problem: "This post is private.", confidence: "guessed", recipe: recipe({ name: "", ingredients: [], steps: [] }) } }], "tool_use");
   await page.goto(BASE + "#/add");
-  await page.getByLabel("Link or recipe").fill("https://www.instagram.com/p/private/");
-  await page.getByText("Get the recipe").click();
+  await claudeImport("https://www.instagram.com/p/private/");
   await page.getByText("couldn't find the recipe").waitFor();
   await page.getByText("This post is private.").waitFor();
   await closeSheets();
 });
 
-await check("TikTok links shared from Android get the caption link too", async () => {
+await check("TikTok links sent to Claude get the caption link too", async () => {
   calls.length = 0;
   reply = () => sse([{ type: "tool_use", id: "toolu_3", name: "save_recipe", input: { found: true, problem: "", confidence: "guessed", recipe: recipe({ name: "TikTok Egg Toast", emoji: "🍳" }) } }], "tool_use");
-  await page.evaluate(() => new Promise((resolve, reject) => {
-    const req = indexedDB.open("family-menu-inbox", 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("shared", { keyPath: "id" });
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const tx = req.result.transaction("shared", "readwrite");
-      tx.objectStore("shared").put({ id: "latest", at: Date.now(), title: "", text: "So good! https://www.tiktok.com/@cook/video/7398765432109876543", url: "", image: null });
-      tx.oncomplete = () => resolve();
-    };
-  }));
-  await page.goto(BASE + "#/add?shared=1");
-  assert.equal(calls.length, 0);
-  await page.getByText("Get the recipe").click();
+  await page.goto(BASE + "#/add");
+  await claudeImport("So good! https://www.tiktok.com/@cook/video/7398765432109876543");
   await page.getByText("Claude had to guess").waitFor();
   const text = calls[0].body.messages[0].content.at(-1).text;
   assert.match(text, /tiktok\.com\/oembed\?url=/);
@@ -622,8 +617,7 @@ await check("a short TikTok link becomes the full video Claude read, so it plays
     { type: "tool_use", id: "toolu_t", name: "save_recipe", input: { found: true, problem: "", confidence: "adapted", recipe: recipe({ name: "Garlic Noodles", videoUrl: full }) } },
   ], "tool_use");
   await page.goto(BASE + "#/add");
-  await page.getByLabel("Link or recipe").fill("Try this (https://vm.tiktok.com/ZMabc123/).");
-  await page.getByText("Get the recipe").click();
+  await claudeImport("Try this (https://vm.tiktok.com/ZMabc123/).");
   await page.locator(".screen.edit").waitFor();
   assert.equal(await page.getByLabel("Video link").inputValue(), full);
   await page.locator(".tabbar a[data-tab=menu]").click();
@@ -1456,12 +1450,16 @@ await check("our whole home is shared with a second phone, both ways", async () 
     const store = await import("./js/store.js");
     await store.deleteDish(id);
     await store.saveSettings({ servings: 7 });
+    await store.addWish({ text: "Pancakes please!" });
   }, gone);
   await sync(phone);
   await sync(page);
   const after = await peek(page);
   assert.equal(after.dishes.includes(gone), false);
   assert.equal(after.servings, 7);
+  // A kid's wish made on the second phone shows on the first phone's Week screen.
+  await page.goto(BASE + "#/week");
+  await page.getByText("Pancakes please!").first().waitFor();
   // Settings on the second phone says it's in step and can invite too.
   await phone.goto(BASE + "#/settings");
   await phone.locator(".home-status", { hasText: "In step" }).waitFor();
@@ -1481,14 +1479,13 @@ await check("a broken join link is refused", async () => {
   await page.getByText("This join link looks broken").waitFor();
 });
 
-await check("in the Android app: files, sharing, reading aloud, keep-awake and the Share menu use the app", async () => {
+await check("in the Android app: files, sharing, reading aloud and keep-awake use the app", async () => {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
   await setupRoutes(ctx);
   // What Capacitor puts on the page inside the Android app.
   await ctx.addInitScript(() => {
     const calls = (window.__appCalls = []);
     const ok = (name, out = {}) => async (args) => { calls.push([name, args]); return out; };
-    let onShared = null;
     window.Capacitor = {
       isNativePlatform: () => true,
       Plugins: {
@@ -1496,10 +1493,8 @@ await check("in the Android app: files, sharing, reading aloud, keep-awake and t
         Share: { share: ok("share") },
         TextToSpeech: { speak: ok("speak"), stop: ok("stop") },
         KeepAwake: { keepAwake: ok("keepAwake"), allowSleep: ok("allowSleep") },
-        SharedText: { take: async () => ({}), addListener: (event, cb) => { onShared = cb; } },
       },
     };
-    window.__shareToApp = (item) => onShared(item);
   });
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(`app: ${e.message}`));
@@ -1543,10 +1538,6 @@ await check("in the Android app: files, sharing, reading aloud, keep-awake and t
   await p.getByRole("button", { name: "Stop cooking" }).click();
   await p.waitForFunction(() => window.__appCalls.some(([n]) => n === "allowSleep"));
 
-  // Sharing an Instagram post to the app from Android's Share menu opens Add with it.
-  await p.evaluate(() => window.__shareToApp({ text: "Best kimchi stew https://www.instagram.com/reel/abc123/" }));
-  await p.waitForURL(/#\/add\?shared=1/);
-  await p.waitForFunction(() => document.querySelector(".add textarea")?.value.includes("instagram.com/reel/abc123"));
   await ctx.close();
 });
 
@@ -1569,7 +1560,7 @@ await check("works offline once it has loaded", async () => {
   await ctx.close();
 });
 
-await check("Android's Share menu delivers a post to the app (service worker share target)", async () => {
+await check("a pasted recipe fills in the form, ready to save", async () => {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
   const p = await ctx.newPage();
   await p.goto(BASE);
@@ -1579,37 +1570,25 @@ await check("Android's Share menu delivers a post to the app (service worker sha
   await p.getByText("Next ▶").click();
   await p.getByText("No thanks").click();
   await p.locator(".meal-cards").waitFor();
-  // What Android does when you pick Family Menu in the Share menu: a multipart POST.
-  await p.evaluate(() => {
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.enctype = "multipart/form-data";
-    form.action = "share-target";
-    for (const [name, value] of [["title", "Reel"], ["text", "Best kimchi stew https://www.instagram.com/reel/xyz/"], ["url", ""]]) {
-      const input = document.createElement("input");
-      input.name = name;
-      input.value = value;
-      form.append(input);
-    }
-    document.body.append(form);
-    form.submit();
-  });
-  await p.waitForURL(/#\/add\?shared=1/);
-  // No Claude key in this browser, so the shared text waits in the paste box.
-  await p.waitForFunction(() => document.querySelector(".add textarea")?.value.includes("instagram.com/reel/xyz"));
-  await p.reload();
-  await p.getByText("Review & save").click();
-  assert.equal(await p.locator(".form-top input").inputValue(), "Best kimchi stew");
-  await p.getByText("💾 Save").click();
-  await p.locator(".dish-title", { hasText: "Best kimchi stew" }).waitFor();
-  assert.ok(await p.locator('a[href="https://www.instagram.com/reel/xyz/"]').count());
-  assert.equal(await p.evaluate(async () => (await (await import("./js/db.js")).sharedItems()).length), 0);
+  // The app doesn't take shares anymore, so Android's Share menu doesn't list it.
+  const manifest = await (await p.request.get(BASE + "manifest.webmanifest")).json();
+  assert.equal(manifest.share_target, undefined);
+  // Pasting a recipe (no headings needed) fills in the form straight away.
   await p.goto(BASE + "#/add");
-  await p.getByLabel("Link or recipe").fill("Sesame noodles\nIngredients:\n2 cups noodles\nSteps:\n1. Toss.\nhttps://example.org/noodles");
-  await p.getByText("Review & save").click();
-  assert.equal(await p.locator(".form-top input").inputValue(), "Sesame noodles");
-  assert.equal(await p.getByLabel("Ingredients", { exact: false }).first().inputValue(), "2 cups noodles");
-  assert.equal(await p.locator(".form textarea").nth(1).inputValue(), "Toss.");
+  await p.getByLabel("Recipe").fill("Garlic Butter Noodles\n8 oz spaghetti\n3 tbsp butter\nSalt and pepper to taste\nBoil the pasta until tender, then drain.\nMelt the butter and toss with the pasta.\nhttps://example.org/noodles");
+  await p.locator(".screen.edit").waitFor();
+  assert.equal(await p.locator(".form-top input").inputValue(), "Garlic Butter Noodles");
+  assert.equal(await p.locator(".form textarea").first().inputValue(), "8 oz spaghetti\n3 tbsp butter\nSalt and pepper to taste");
+  assert.equal(await p.locator(".form textarea").nth(1).inputValue(), "Boil the pasta until tender, then drain.\nMelt the butter and toss with the pasta.");
+  await p.getByText("💾 Save").click();
+  await p.locator(".dish-title", { hasText: "Garlic Butter Noodles" }).waitFor();
+  assert.ok(await p.locator('a[href="https://example.org/noodles"]').count());
+  // A link on its own says how to get the recipe, or saves just the link.
+  await p.goto(BASE + "#/add");
+  await p.getByLabel("Recipe").fill("https://www.youtube.com/watch?v=MadeUpVid01");
+  await p.getByText("That's only a link.").waitFor();
+  await p.getByText("Save just the link").click();
+  assert.equal(await p.getByLabel("Video link").inputValue(), "https://www.youtube.com/watch?v=MadeUpVid01");
   await p.evaluate(async () => {
     const store = await import("./js/store.js");
     await store.saveSettings({ onboardedAt: Date.now() - 20 * 86400000, lastBackupAt: null, backupNudgeAt: 0 });
@@ -1626,7 +1605,7 @@ await check("Android's Share menu delivers a post to the app (service worker sha
   await ctx.close();
 });
 
-await check("free Reel lookup is opt-in, automatic and editable on subsequent shares", async () => {
+await check("free Reel lookup is opt-in, then fills in pasted Reel links by itself", async () => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: "block" });
   const p = await ctx.newPage();
   const seen = [];
@@ -1641,33 +1620,28 @@ await check("free Reel lookup is opt-in, automatic and editable on subsequent sh
   await p.getByText("Next ▶").click();
   await p.getByText("No thanks").click();
   await p.locator(".meal-cards").waitFor();
-  async function share(code) {
-    await p.evaluate(async code => {
-      const db = await import("./js/db.js");
-      const id = await db.putSharedItem({ text: "https://www.instagram.com/reel/" + code + "/?igsh=secret" });
-      location.hash = "#/add?shared=1&id=" + id;
-    }, code);
+  async function pasteReel(code) {
+    await p.goto(BASE + "#/add");
+    await p.getByLabel("Recipe").fill("https://www.instagram.com/reel/" + code + "/?igsh=secret");
   }
-  await share("ABCdef");
-  await p.getByText("Turn on free auto-import").waitFor();
+  await pasteReel("ABCdef");
+  await p.getByText("Read the Reel's caption for free").waitFor();
   assert.equal(seen.length, 0);
-  await p.getByText("Turn on free auto-import").click();
-  await p.getByText("2 ingredients · 2 steps").waitFor();
-  await p.goto(BASE + "#/menu");
-  await p.locator(".screen.menu").waitFor();
-  await share("UVWxyz");
-  await p.getByText("2 ingredients · 2 steps").waitFor();
-  assert.deepEqual(seen, ["ABCdef", "UVWxyz"].map(code => "https://www.instagram.com/reel/" + code + "/embed/captioned/"));
-  await p.getByText("Review & save").click();
+  await p.getByText("Read the Reel's caption for free").click();
+  await p.locator(".screen.edit").waitFor();
   assert.equal(await p.locator(".form-top input").inputValue(), "Kimchi rice");
   assert.equal(await p.locator(".form textarea").first().inputValue(), "2 cups rice\n1 cup kimchi");
   assert.equal(await p.locator(".form textarea").nth(1).inputValue(), "Heat rice.\nMix & serve.");
   await p.getByText("💾 Save").click();
   await p.locator(".dish-title", { hasText: "Kimchi rice" }).waitFor();
+  // Once it's on, a pasted Reel link fills in straight away.
+  await pasteReel("UVWxyz");
+  await p.locator(".screen.edit").waitFor();
+  assert.deepEqual(seen, ["ABCdef", "UVWxyz"].map(code => "https://www.instagram.com/reel/" + code + "/embed/captioned/"));
   await p.goto(BASE + "#/settings");
   await p.getByRole("switch", { name: "Auto-import on" }).click();
-  await share("Xyznew");
-  await p.getByText("Turn on free auto-import").waitFor();
+  await pasteReel("Xyznew");
+  await p.getByText("Read the Reel's caption for free").waitFor();
   assert.equal(seen.length, 2);
   await ctx.close();
 });

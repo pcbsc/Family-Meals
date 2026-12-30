@@ -185,44 +185,6 @@ export async function importAll(data) {
 
 // The service worker drops things shared from other apps (Instagram, TikTok,
 // a screenshot) into this small separate database for the app to pick up.
-const INBOX_DB = "family-menu-inbox";
-
-function openInbox() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(INBOX_DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("shared", { keyPath: "id" });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-/** The Android app puts things from the Share menu here too. */
-export async function putSharedItem(item) {
-  const db = await openInbox();
-  const id = newId("app-");
-  const tx = db.transaction("shared", "readwrite");
-  tx.objectStore("shared").put({ ...item, id, at: Date.now() });
-  await done(tx);
-  db.close();
-  return id;
-}
-
-// Pending shares survive interrupted imports, even when several arrive at once.
-export async function sharedItems() {
-  const db = await openInbox();
-  const items = await result(db.transaction("shared").objectStore("shared").getAll());
-  db.close();
-  return items.sort((a, b) => b.at - a.at);
-}
-
-export async function removeSharedItem(id) {
-  const db = await openInbox();
-  const tx = db.transaction("shared", "readwrite");
-  tx.objectStore("shared").delete(id);
-  await done(tx);
-  db.close();
-}
-
 // Apply a peer snapshot and its record versions together. Queue the transaction
 // before handing control back to the UI so subsequent local edits stay newer.
 export async function applyPairChanges(writes, state) {
@@ -235,6 +197,10 @@ export async function applyPairChanges(writes, state) {
       else os.put(value);
       if (store === "settings") {
         if (id === "main") state.settings = value.value;
+      } else if (store === "wishes") {
+        // Wishes are a list, oldest first.
+        state.wishes = state.wishes.filter((w) => w.id !== id);
+        if (value !== null) state.wishes = [...state.wishes, value].sort((a, b) => a.createdAt - b.createdAt);
       } else if (value === null) state[store].delete(id);
       else state[store].set(id, value);
     }

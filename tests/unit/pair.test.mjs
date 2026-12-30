@@ -29,6 +29,7 @@ function apply({ s, cfg }, msg) {
   for (const [k, entries] of Object.entries(writes)) {
     for (const [id, val] of entries) {
       if (k === "settings") s.settings = val.value;
+      else if (k === "wishes") s.wishes = [...(s.wishes || []).filter((w) => w.id !== id), ...(val ? [val] : [])];
       else if (val) s[k].set(id, val);
       else s[k].delete(id);
     }
@@ -93,4 +94,28 @@ test("removing a heart also works for automatic favorites without sharing rating
   sync(a, b);
   assert.equal(isFavorite(a.s.dishes.get("rice")), false);
   assert.equal(a.s.dishes.get("rice").ratings.me, 4);
+});
+
+test("paired phones share the kids' wishes, and taking one off goes across too", () => {
+  const a = phone(1, "rice"), b = phone(0, "miso");
+  sync(a, b);
+  a.s.wishes = [{ id: "w-1", dishId: "rice", memberId: "kid", createdAt: 10 }];
+  b.s.wishes = [{ id: "w-2", dishId: null, text: "Pancakes!", memberId: "kid", createdAt: 20 }];
+  sync(a, b);
+  const ids = (p) => (p.s.wishes || []).map((w) => w.id).sort();
+  assert.deepEqual(ids(a), ["w-1", "w-2"]);
+  assert.deepEqual(ids(b), ["w-1", "w-2"]);
+  assert.equal(b.s.wishes.find((w) => w.id === "w-2").text, "Pancakes!");
+  // The wished-for dish comes along too, so the wish has something to show.
+  assert.ok(b.s.dishes.has("rice"));
+  a.s.wishes = a.s.wishes.filter((w) => w.id !== "w-2");
+  sync(a, b);
+  assert.deepEqual(ids(b), ["w-1"]);
+});
+
+test("a broken wish from the other phone is ignored", () => {
+  const a = phone(1, "rice");
+  const rows = { [JSON.stringify(["wish", "w-x"])]: [Date.now(), 0, { createdAt: "soon", text: 5 }] };
+  const { writes } = merge(a.s, a.cfg, rows, []);
+  assert.equal(writes.wishes.size, 0);
 });

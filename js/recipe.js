@@ -390,6 +390,30 @@ const STEP_HEAD = /^(instructions?|directions?|method|steps?|how to( make)?( it)
  * Best-effort reading of a pasted recipe (website text, an Instagram caption)
  * without AI. Returns { name, servings, ingredients, steps }.
  */
+// Other headings in a copied recipe: notes are kept, the rest is left out.
+const NOTES_HEAD = /^(notes?|tips?|recipe notes|cook['’]?s notes|storage|make ahead)\b[:\s]*$/i;
+const SKIP_HEAD = /^(nutrition( facts| information)?|equipment|video)\b[:\s]*$/i;
+// Bits of a website's recipe card that aren't part of the recipe.
+const PAGE_BITS = /^(?:(?:\d\s*x\s*)+|print( recipe)?|pin( recipe)?|save( recipe)?|rate (this )?recipe|jump to (recipe|video)|cook mode|prevent your screen from going dark|us customary|metric|step\s*\d{1,2}[.:)]?|\d{1,2}[.)]?|(prep|cook|total|active|inactive|rest(ing)?|chill(ing)?|marinat(e|ing)) time\b.*|(course|cuisine|keyword|author|calories)\b.*)$/i;
+const BULLET = /^[-•*▢☐□✓✔·]\s*/;
+const COOKING_VERB = /^(add|air[- ]?fry|arrange|assemble|bake|beat|blend|boil|bring|brown|brush|chill|chop|coat|combine|cook|cool|cover|crack|cream|cut|dice|dip|divide|drain|dredge|drizzle|fill|flip|fold|form|fry|garnish|grate|grease|grill|heat|knead|layer|let|line|marinate|mash|melt|microwave|mince|mix|pat|peel|place|pour|preheat|press|pulse|put|reduce|refrigerate|remove|repeat|return|rinse|roast|roll|saut[eé]|scramble|sear|season|serve|set|shape|shred|simmer|slice|soak|spread|sprinkle|squeeze|steam|stir|store|strain|stuff|taste|toast|top|toss|transfer|turn|warm|whisk|wrap)\b/i;
+// Ingredient lines that come without an amount.
+const NO_AMOUNT = /\b(to taste|for (serving|garnish(ing)?|topping|dipping|the pan)|optional|as needed|if desired)\b/i;
+
+// A direction rather than an ingredient: starts with a cooking verb, or is a whole sentence.
+function looksLikeStep(line) {
+  if (NO_AMOUNT.test(line)) return false;
+  const words = line.split(/\s+/).length;
+  const sentence = /[.!]$/.test(line);
+  if (COOKING_VERB.test(line) && !/^brown (sugar|rice|butter)\b/i.test(line) && (words >= 4 || sentence)) return true;
+  return sentence && words >= 6;
+}
+
+/**
+ * Sorts a pasted recipe (from a website, a caption or a note) into its name,
+ * servings, ingredients, steps and notes, without Claude. Headings help, but
+ * lists copied without them are sorted too.
+ */
 export function parseRecipeText(text) {
   const lines = String(text || "")
     .split(/\r?\n/)
@@ -399,6 +423,7 @@ export function parseRecipeText(text) {
   let servings = 0;
   const ingredients = [];
   const steps = [];
+  const notes = [];
   let mode = null;
   for (const line of lines) {
     const serves = line.match(/\b(?:serves|servings?|yield|makes)\s*:?\s*(\d+)|(\d+)\s*servings?\b/i);
@@ -415,18 +440,39 @@ export function parseRecipeText(text) {
       mode = "steps";
       continue;
     }
-    const cleaned = stripStepNumber(line.replace(/^[-•*▢☐□✓✔·]\s*/, ""));
-    const looksLikeIngredient = parseIngredient(cleaned).qty != null && cleaned.length < 90;
-    const numbered = STEP_NUMBER.test(line);
-    if (!name && !mode && !looksLikeIngredient && !numbered && line.length < 80) {
+    if (NOTES_HEAD.test(line)) {
+      mode = "notes";
+      continue;
+    }
+    if (SKIP_HEAD.test(line)) {
+      mode = "skip";
+      continue;
+    }
+    if (mode === "skip" || (line.length < 60 && PAGE_BITS.test(line))) continue;
+    const marked = BULLET.test(line);
+    const cleaned = stripStepNumber(line.replace(BULLET, ""));
+    if (!cleaned) continue;
+    if (mode === "notes") {
+      notes.push(cleaned);
+      continue;
+    }
+    const amount = parseIngredient(cleaned).qty != null && cleaned.length < 90;
+    const numbered = STEP_NUMBER.test(line.replace(BULLET, ""));
+    const step = mode === "steps" || (numbered && !(mode === "ingredients" && amount)) || (!amount && looksLikeStep(cleaned));
+    if (!name && !mode && !ingredients.length && !steps.length && !amount && !numbered && !marked && !COOKING_VERB.test(cleaned) && line.length < 80) {
       name = line.replace(/[#*_]/g, "").trim();
       continue;
     }
-    if (mode === "steps" || numbered) steps.push(cleaned);
-    else if (mode === "ingredients" || looksLikeIngredient || /^[-•*▢☐□]/.test(line)) ingredients.push(cleaned);
+    if (step) steps.push(cleaned);
+    else if (amount || marked) ingredients.push(cleaned);
+    // Once the directions have started, the rest are directions too.
+    else if (steps.length) steps.push(cleaned);
+    else if (mode === "ingredients") ingredients.push(cleaned);
+    // "Salt and pepper" after the amounts is an ingredient; a sentence is a direction.
+    else if (ingredients.length) (cleaned.length < 50 && !/[.!]$/.test(cleaned) ? ingredients : steps).push(cleaned);
     else if (cleaned.length > 40) steps.push(cleaned);
   }
-  return { name, servings, ingredients, steps };
+  return { name, servings, ingredients, steps, notes: notes.join("\n") };
 }
 
 // ---------- What can we make? ----------
