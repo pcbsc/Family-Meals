@@ -84,7 +84,7 @@ function photoStrip(dish) {
   // The tomato from the Canva design peeks over the edge of the recipe.
   strip.append(icon("mascot-peek", "hero-mascot"));
   strip.append(h("div.hero-buttons",
-    h("button.btn.photo-btn", { onclick: () => addPhotoFlow(dish) }, "📷 Add photo"),
+    h("button.photo-btn", { "aria-label": "Add a photo", title: "Add a photo", onclick: () => addPhotoFlow(dish) }, h("span", { "aria-hidden": "true" }, "📷")),
   ));
   return strip;
 }
@@ -357,11 +357,12 @@ export function viewDish({ match }) {
         : null,
       dish.description ? h("p.desc", dish.description) : null,
     ),
+    sourceLine(dish),
     lastNote(dish),
     foodWarningBox(dish),
     h("div.facts",
       cuisine ? h("span.fact", h("span.fact-emoji", cuisine.emoji), cuisine.label) : null,
-      total ? h("span.fact", icon("clock"), minutesText(total)) : null,
+      total || dish.servings ? h("span.fact", icon("clock"), [total ? minutesText(total) : "", dish.servings ? `serves ${dish.servings}` : ""].filter(Boolean).join(" · ")) : null,
       h("span.fact", icon(dish.spicy ? "chili" : "smile"), SPICE[dish.spicy || 0]),
     ),
     h("div.dish-actions",
@@ -379,15 +380,15 @@ export function viewDish({ match }) {
     familyFaces(dish),
     methodLink ? h("a.btn.cook.big.wide", { href: methodLink, target: "_blank", rel: "noopener noreferrer" },
       bookmark ? "Open original post ↗" : "Open cooking steps ↗") : h("button.btn.cook.big.wide.cook-kids", { onclick: () => go(`#/cook/${dish.id}?s=${servings}`) }, icon("chef-kids"), "Cook together"),
-    videoCard(dish),
-    h("section.card",
+    h("div.recipe-cols",
+    h("section.card.ingredients-card",
       h("div.section-head",
         h("h2", "🛒 Ingredients"),
-        h("div.servings", h("span.muted", "people"), stepper(servings, {
+        h("div.servings", h("span.muted", "For"), stepper(servings, {
           label: "Servings",
           max: 40,
           onchange: (n) => { servings = n; servingsMemory.set(dish.id, n); drawIngredients(); },
-        })),
+        }), h("span.muted", "people")),
       ),
       dish.ingredients.length ? way : null,
       dish.ingredients.length ? list : h("p.muted", "No ingredients yet."),
@@ -400,17 +401,18 @@ export function viewDish({ match }) {
         }, "🛒 Add to shopping list")
         : null,
     ),
-    h("section.card",
+    h("section.card.steps-card",
       h("h2", "👣 Steps"),
       stepList,
     ),
+    ),
+    videoCard(dish),
     tipBox,
     leftoverNote(dish),
     h("div.row.wrap.center.no-print",
       dish.videoUrl ? null : h("button.btn.ghost", { onclick: () => videoSheet(dish) }, "📺 Add a video"),
       h("button.btn.ghost", { onclick: () => window.print() }, "🖨️ Print recipe card"),
     ),
-    sourceLine(dish),
     dish.timesCooked ? h("p.muted.center", `We've cooked this ${dish.timesCooked} time${dish.timesCooked === 1 ? "" : "s"}! 🎉`) : null,
   );
 }

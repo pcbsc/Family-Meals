@@ -1709,3 +1709,47 @@ section.card.leftover-note { background: var(--green-soft); box-shadow: none; }
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
   mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
 }
+
+/* ---------- Recipe page ---------- */
+/* A small camera button on the photo instead of a big label over the food. */
+.photo-btn {
+  display: grid; place-items: center; width: 48px; height: 48px; min-height: 0; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255,255,255,.92); box-shadow: var(--shadow);
+  font-size: 22px; cursor: pointer;
+}
+/* Who the recipe is from sits under its name. */
+.dish > .source { margin: -4px 0 0; font-size: 15px; font-weight: 700; }
+.dish > .source a { color: var(--primary-dark); }
+/* Healthy and Cups/Grams share a row; how spicy gets its own. */
+.dish .cook-way { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; margin: 2px 0 6px; }
+.dish .cook-way .way-switch { width: auto; white-space: nowrap; }
+@media (max-width: 420px) { .dish .cook-way .segmented.units .seg .icon { display: none; } }
+.dish .cook-way .way-switch {
+  min-height: 44px; padding: 0 10px; border: 2px solid var(--line); border-radius: 999px; background: #fff; font-size: 16px; gap: 8px;
+}
+.dish .cook-way .way-switch .icon { width: 24px; height: 22px; }
+.dish .cook-way .switch { width: 44px; height: 26px; }
+.dish .cook-way .switch::after { width: 20px; height: 20px; }
+.dish .cook-way .switch.on::after { transform: translateX(18px); }
+.dish .cook-way .segmented.units { order: 1; }
+.dish .cook-way .segmented.spice { order: 2; grid-column: 1 / -1; }
+.dish .cook-way .way-own { order: 3; grid-column: 1 / -1; }
+.dish .cook-way .seg { min-height: 40px; font-size: 15px; padding: 0 4px; }
+.dish .cook-way .seg .icon { width: 20px; height: 20px; }
+.dish .cook-way .segmented.spice .seg { flex-direction: row; gap: 4px; padding: 0 4px; }
+.dish .ingredients-card .section-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+.dish .ingredients-card .servings { gap: 10px; font-weight: 700; }
+@media (min-width: 520px) { .dish .ingredients-card .section-head { flex-direction: row; align-items: center; } }
+.recipe-cols { display: contents; }
+/* On a tablet in the kitchen: ingredients beside the steps. */
+@media (min-width: 900px) {
+  .recipe-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+}
+/* On a wide screen the photo leaves room for the recipe's name above the fold. */
+@media (min-width: 700px) {
+  .dish > .hero { max-height: min(460px, 45vh); }
+  .dish > .hero .hero-slide, .dish > .hero .art-hero { aspect-ratio: auto; height: min(460px, 45vh); }
+}
+.dish .facts { gap: 6px; }
+.dish .fact { padding: 5px 10px; font-size: 14px; gap: 5px; }
+.dish .fact .icon { width: 18px; height: 18px; }

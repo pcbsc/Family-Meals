@@ -700,7 +700,7 @@ await check("rating with faces shows on the dish", async () => {
 });
 
 await check("a food photo can be added from the gallery", async () => {
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator(".photo-btn", { hasText: "Add photo" }).click()]);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Add a photo" }).click()]);
   await chooser.setFiles(join(ROOT, "icons/icon-512.png"));
   await page.locator(".hero-slide img").waitFor();
 });
