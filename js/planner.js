@@ -62,6 +62,8 @@ const PROTEINS = [
 ];
 const NOT_PROTEIN = /\b(broth|stock|bouillon|sauce|powder|dashida|fish cakes?)\b/;
 const FRIED_NAME = /\b(katsu|tonkatsu|tempura|karaage|corn dogs?|gangjeong|nuggets|fritters?|fried chicken|chicken tenders|french fries|fries|churros?|donuts?)\b/i;
+// Baked, air-fried and stir-fried versions aren't deep-fried.
+const NOT_FRIED = /\b(baked|oven|air[- ]fried|air[- ]fryer|stir[- ]fried)\b/i;
 
 /** What a dinner is like, for balancing a week: { protein, fish, noodle, fried, minutes }. */
 export function dinnerTraits(dish) {
@@ -78,7 +80,7 @@ export function dinnerTraits(dish) {
     protein,
     fish: cats.includes("seafood") || protein === "fish",
     noodle: cats.includes("noodles"),
-    fried: FRIED_NAME.test(dish?.name || "") || deepFried,
+    fried: (FRIED_NAME.test(dish?.name || "") && !NOT_FRIED.test(dish?.name || "")) || deepFried,
     minutes: (dish?.prepMinutes || 0) + (dish?.cookMinutes || 0),
   };
 }
@@ -178,16 +180,23 @@ export function storeItems(dishes, have = []) {
 
 const hasVegetable = (needs) => [...needs].some((n) => aisleFor(n) === "produce" && !NOT_A_VEGETABLE.test(n));
 
+/** Whether a dish has vegetables in it (not just onion, garlic or herbs). */
+export function dishHasVegetable(dish) {
+  return hasVegetable(keyIngredients(dish));
+}
+
 /**
  * Fills empty slots with dishes the family likes, without AI.
  * dishes: menu; empty: [{date, meal}] to fill; wishes: [{dishId}];
  * recentIds: dish ids planned in the last week (picked less often);
  * planned: [{date, meal, dishId}] already in the week, so the week balances.
  * A Korean dinner gets a banchan on the side, like a real Korean table.
+ * nudge(dish, { meal, date, sofar }) can weigh each choice too (Balance Check);
+ * sofar is [{ date, meal, dish }] planned or picked so far.
  * Returns [{date, meal, dishId, sideId?}].
  */
 export function fillWithFavorites({
-  dishes, empty, wishes = [], recentIds = new Set(), planned = [], have = [], random = Math.random,
+  dishes, empty, wishes = [], recentIds = new Set(), planned = [], have = [], nudge = null, random = Math.random,
   cuisineOf = (d) => d.cuisine || ((d.categories || []).includes("korean") ? "korean" : ""),
 }) {
   const used = {};
@@ -205,6 +214,7 @@ export function fillWithFavorites({
     .filter((p) => p.meal === "dinner" && byId.has(p.dishId))
     .map((p) => ({ date: p.date, traits: dinnerTraits(byId.get(p.dishId)) }));
   for (const p of planned) used[p.dishId] = (used[p.dishId] || 0) + 1;
+  const sofar = planned.filter((p) => byId.has(p.dishId)).map((p) => ({ date: p.date, meal: p.meal, dish: byId.get(p.dishId) }));
   const banchan = dishes.filter((d) => (d.categories || []).includes("side") && cuisineOf(d) === "korean");
   const sidesUsed = {};
   const wishQueue = wishes.map((w) => w.dishId).filter((id) => dishes.some((d) => d.id === id));
@@ -222,13 +232,14 @@ export function fillWithFavorites({
       const pool = (mains.length ? mains : fits).filter((d) => (used[d.id] || 0) < REPEATS_ALLOWED[meal]);
       const options = pool.length ? pool : fits;
       const weights = options.map((d) => weightFor(d, recentIds, { meal, date }) * shopping(d) *
-        (meal === "dinner" ? balanceFor(d, date, week) * plate(d) : 1));
+        (meal === "dinner" ? balanceFor(d, date, week) * plate(d) : 1) * (nudge ? nudge(d, { meal, date, sofar }) : 1));
       // Choose among the best few, so a good fit wins but the week still changes each time.
       const best = options.map((d, i) => [d, weights[i]]).sort((a, b) => b[1] - a[1]).slice(0, SHORTLIST);
       chosen = pick(best.map(([d]) => d), best.map(([, w]) => w), random);
     }
     used[chosen.id] = (used[chosen.id] || 0) + 1;
     cart.add(needs.get(chosen.id));
+    sofar.push({ date, meal, dish: chosen });
     const slot = { date, meal, dishId: chosen.id };
     if (meal === "dinner") {
       week.push({ date, traits: dinnerTraits(chosen) });
@@ -241,6 +252,7 @@ export function fillWithFavorites({
         const side = pick(fresh, fresh.map((b) => weightFor(b, recentIds)), random);
         sidesUsed[side.id] = (sidesUsed[side.id] || 0) + 1;
         cart.add(needs.get(side.id));
+        sofar.push({ date, meal, dish: side });
         slot.sideId = side.id;
       }
     }

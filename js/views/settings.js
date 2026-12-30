@@ -7,6 +7,7 @@ import { MEALS, AVATARS, STARTER_DISHES, LATEST_STARTER_BATCH } from "../seed.js
 import { SPICE_LEVELS } from "../recipe.js";
 import { state, saveSettings, addStarterDishes, addNewStarters, loadAll, go, refresh, db, cookPrefs } from "../store.js";
 import { grownUp, backHeader, stepper, chip, icon } from "../components.js";
+import { balanceCard } from "./balance.js";
 import { shareConfig, validSetup, newFamilyId, joinLink, parseJoin, startList, readList, forgetToken } from "../share.js";
 import { switchMode, onlineSync, pairPhones, paired, invite, readInvite, watchPair, reconnect, disconnectPair } from "../pair.js";
 import { startHome, joinHome, syncNow, homeStatus, onHomeStatus } from "../home.js";
@@ -614,6 +615,7 @@ export async function viewSettings({ params, setCleanup }) {
     ),
 
     cookWayCard(),
+    balanceCard(),
     h("section.card",
       h("h2", "Instagram recipes"),
       h("p.muted", "Read ingredients and steps from Reel captions on this phone. " + lookupNotice),

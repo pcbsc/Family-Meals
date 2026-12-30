@@ -15,7 +15,7 @@ import { shareConfig, flushList, homeCommit, homeChanges } from "./share.js";
 export const HOME_STORES = ["dishes", "photos", "plan", "wishes", "shopping"];
 // Settings that belong to one phone, not the family: the Claude key, the PIN,
 // the sharing setup itself, backup reminders and set-up bookkeeping.
-export const DEVICE_KEYS = new Set(["apiKey", "pin", "share", "lastBackupAt", "backupNudgeAt", "onboarded", "onboardedAt", "starterBatch"]);
+export const DEVICE_KEYS = new Set(["apiKey", "pin", "share", "lastBackupAt", "backupNudgeAt", "onboarded", "onboardedAt", "starterBatch", "balanceSeenAt"]);
 const META_KEY = "home-sync";
 const MAX_DOC = 900_000; // Firestore's limit is 1 MiB a document
 const MAX_BATCH = 4_000_000;

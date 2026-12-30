@@ -4,6 +4,7 @@ import { h, openSheet, toast, confetti, confirmSheet, clearChildren, prettyDate,
 import { MEALS, cuisineOf } from "../seed.js";
 import { dateKey, fromKey, addDays, weekStart, weekDays, fillWithFavorites, storeItems, isFavorite, suggestDishes, weekCalendar } from "../planner.js";
 import { keyIngredients } from "../recipe.js";
+import { balanceNudge } from "../balance.js";
 import {
   state, enabledMeals, getSlot, slotDishes, saveSlot, setSlotDishes, saveDish, dishList, members, memberById,
   removeWish, restoreWish, wishLabel, planHistory, go, refresh, snapshotSlots, snapshotDays, restoreSlots, moveSlot, moveSpots, planLeftovers,
@@ -269,7 +270,9 @@ async function fillFavoritesNow(days) {
   const planned = days.flatMap((d) => MEALS.flatMap((m) => slotDishes(getSlot(dateKey(d), m.key)).map((i) => ({ date: dateKey(d), meal: m.key, dishId: i.dish.id }))));
   const snap = snapshotDays(days);
   const have = state.settings.have || [];
-  const picks = fillWithFavorites({ dishes: dishList().filter(safeForAll), empty, wishes, recentIds, planned, have, cuisineOf });
+  // Balance Check on: lean toward its goals too.
+  const nudge = state.settings.balanceCheck ? balanceNudge : null;
+  const picks = fillWithFavorites({ dishes: dishList().filter(safeForAll), empty, wishes, recentIds, planned, have, nudge, cuisineOf });
   for (const p of picks) await setSlotDishes(p.date, p.meal, p.sideId ? [p.dishId, p.sideId] : [p.dishId]);
   const chosen = new Set(picks.map((p) => p.dishId));
   const granted = wishes.filter((w) => chosen.has(w.dishId));

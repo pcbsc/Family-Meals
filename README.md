@@ -52,6 +52,15 @@ plus a weekly meal plan and a shopping list that makes itself. Simple enough for
   dinner. It says about how many things are left to buy. **Ask Claude** builds a
   balanced, healthy week (using what's in the fridge and freezer, and everyone's allergies and
   dislikes) and finds new recipes from Seonkyoung Longest and other well-known cooks.
+- **🌱 Balance Check** (off until you turn it on in Settings): every 2 weeks, Today offers a short
+  report on the meals planned in the last 14 days, counted from the recipes' ingredient lists on
+  the phone, with no AI: fish meals (goal: 2 a week), vegetables at dinner, salty dishes, whole
+  grains, fried dinners, days with a calcium food, and dishes with added sugar. Each line shows
+  the study or guideline it comes from (FDA/EPA, National Academies, KNHANES, the 2021 Korean
+  dietary guidelines, the KoGES study, the BMJ, the American Heart Association, NIH), plus what
+  applies to Korean ancestry (diabetes risk at a lower weight) and what doesn't (no "DNA diet").
+  It counts dishes, not milligrams, and isn't medical advice. While it's on, **Use our favorites**
+  leans the same way. Each phone gets its own reminder; the switch is shared through Our home.
 - **Menu**: all our dishes as picture tiles. Swipe the flag buttons to see one kind of food
   (🇰🇷 Korean, 🇺🇸 American, 🇮🇹 Italian, 🇲🇽 Mexican, 🇨🇳 Chinese, 🇯🇵 Japanese, 🇮🇳 Indian,
   🇹🇭 Thai, 🫒 Mediterranean). Each dish has servings you can change (the ingredients

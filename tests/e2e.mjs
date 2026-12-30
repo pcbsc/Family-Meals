@@ -1695,6 +1695,69 @@ await check("mistakes can be taken back: Cancel, and Undo after saving, editing,
   await ctx.close();
 });
 
+await check("Balance Check: off until switched on, a report every two weeks with its sources, and Fill leans its way", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  await p.goto(BASE);
+  await p.getByText("Let's set up").click();
+  await p.getByText("Next ▶").click();
+  await p.getByText("No thanks").click();
+  await p.locator(".meal-cards").waitFor();
+  const settings = () => p.evaluate(async () => (await import("./js/store.js")).state.settings);
+  await p.evaluate(async () => {
+    const store = await import("./js/store.js");
+    const { dateKey, addDays } = await import("./js/planner.js");
+    if (store.state.dishes.size < 20) await store.addStarterDishes();
+    const salmon = [...store.state.dishes.values()].find((d) => d.name === "Sheet-Pan Salmon & Veggies");
+    const stew = [...store.state.dishes.values()].find((d) => d.name === "Kimchi Jjigae");
+    await store.setSlotDishes(dateKey(addDays(new Date(), -1)), "dinner", [salmon.id]);
+    await store.setSlotDishes(dateKey(addDays(new Date(), -2)), "dinner", [stew.id]);
+  });
+  // Off at first: no banner, and Fill doesn't use it.
+  assert.ok(!(await settings()).balanceCheck);
+  await p.goto(BASE + "#/settings");
+  const toggle = p.getByRole("switch", { name: "Balance Check off" });
+  await toggle.click();
+  await p.getByRole("switch", { name: "Balance Check on" }).waitFor();
+  assert.equal((await settings()).balanceCheck, true);
+  // Just switched on: the first report comes in two weeks.
+  await p.goto(BASE + "#/today");
+  await p.locator(".meal-cards").waitFor();
+  assert.equal(await p.getByText("Your Balance Check is ready").count(), 0);
+  // Two weeks later it's on Today. Later asks again in a few days.
+  await p.evaluate(async () => (await import("./js/store.js")).saveSettings({ balanceOnAt: Date.now() - 15 * 86400000 }));
+  await p.goto(BASE + "#/settings");
+  await p.goto(BASE + "#/today");
+  const banner = p.locator(".card.banner", { hasText: "Your Balance Check is ready" });
+  await banner.getByRole("button", { name: "Later" }).click();
+  await banner.waitFor({ state: "detached" });
+  const later = (await settings()).balanceSeenAt;
+  assert.ok(Date.now() - later > 10 * 86400000 && Date.now() - later < 12 * 86400000);
+  await p.evaluate(async () => (await import("./js/store.js")).saveSettings({ balanceSeenAt: Date.now() - 15 * 86400000 }));
+  await p.goto(BASE + "#/settings");
+  await p.goto(BASE + "#/today");
+  await banner.getByRole("button", { name: "See it" }).click();
+  // The report: counted from the planned recipes, each line with its source.
+  await p.getByText("Fish and seafood").waitFor();
+  assert.match(await p.locator(".balance-line", { hasText: "Fish and seafood" }).locator(".balance-value").textContent(), /^1 meal$/);
+  assert.match(await p.locator(".balance-line", { hasText: "Salty dishes" }).locator(".balance-value").textContent(), /^1 of 2$/);
+  assert.equal(await p.locator(".balance-line").count(), 7);
+  assert.equal(await p.locator(".balance-line .balance-cite a").count() >= 7, true);
+  assert.ok(await p.locator('a[href^="https://pmc.ncbi.nlm.nih.gov/"]').count());
+  await p.getByText("not medical advice", { exact: false }).waitFor();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "fits a narrow phone");
+  assert.ok(Date.now() - (await settings()).balanceSeenAt < 60000);
+  await p.getByRole("button", { name: "Done" }).click();
+  await p.locator(".meal-cards").waitFor();
+  assert.equal(await p.getByText("Your Balance Check is ready").count(), 0);
+  // Fill still works with it on.
+  await p.goto(BASE + "#/week");
+  await p.getByRole("button", { name: "✨ Fill our week" }).click();
+  await p.getByText("Use our favorites").click();
+  await p.locator(".toast", { hasText: "Filled" }).waitFor();
+  await ctx.close();
+});
+
 await check("free Reel lookup is opt-in, then fills in pasted Reel links by itself", async () => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: "block" });
   const p = await ctx.newPage();

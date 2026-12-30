@@ -16,6 +16,7 @@ import { viewFridge } from "./views/fridge.js";
 import { viewStickers } from "./views/stickers.js";
 import { viewKeep } from "./views/keep.js";
 import { viewCookbook } from "./views/cookbook.js";
+import { viewBalance } from "./views/balance.js";
 import { startUpdates } from "./updates.js";
 import { startPair, watchPair, onlineSync } from "./pair.js";
 import { startHomeSync } from "./home.js";
@@ -43,6 +44,7 @@ const ROUTES = [
   { re: /^\/stickers$/, view: viewStickers, tab: "today" },
   { re: /^\/keep$/, view: viewKeep, tab: "menu" },
   { re: /^\/cookbook$/, view: viewCookbook, tab: "menu" },
+  { re: /^\/balance$/, view: viewBalance, tab: "today" },
 ];
 
 const scrollMemory = new Map();

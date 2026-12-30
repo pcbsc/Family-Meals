@@ -7,6 +7,7 @@ import {
   dishList, foodWarnings, braveFoods, braveKind, triesOf, TRIES_PER_FOOD, updateDish, addToFreezer, leftoversForLunch, lunchInTheWay,
 } from "../store.js";
 import { grownUp, dishArt, dishTile, wishFlow, pickDishes, icon, mealIcon, rateRows, braveBite } from "../components.js";
+import { balanceBanner } from "./balance.js";
 import { findRecipe } from "./menu.js";
 import { slotSheet } from "./week.js";
 import { usedUp, leftoverNote } from "./dish.js";
@@ -301,7 +302,7 @@ function grownUpBanners() {
   if (state.installPrompt) {
     out.push(h("section.card.banner",
       h("span.banner-emoji", "📲"),
-      h("div.grow", h("strong", "Put Family Menu on the home screen"), h("p.muted", "It opens like a real app, and Instagram/TikTok can share recipes to it.")),
+      h("div.grow", h("strong", "Put Family Menu on the home screen"), h("p.muted", "It opens like a real app, even without the internet.")),
       h("button.btn.primary", {
         onclick: async () => {
           const prompt = state.installPrompt;
@@ -333,6 +334,8 @@ function grownUpBanners() {
       ),
     ));
   }
+  const balance = balanceBanner();
+  if (balance) out.push(balance);
   return out;
 }
 
