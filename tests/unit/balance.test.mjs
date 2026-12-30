@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dishFacts, balanceReport, balanceDue, balanceNudge, BALANCE_DAYS } from "../../js/balance.js";
+import { dishFacts, balanceReport, balanceDue, balanceNudge, balanceRice, BALANCE_DAYS } from "../../js/balance.js";
 
 const dish = (name, ingredients, extra = {}) => ({ id: name, name, ingredients, ...extra });
 
@@ -36,6 +36,18 @@ test("grains: brown or multigrain rice is whole; rice vinegar and rice cakes are
   assert.equal(dishFacts(dish("Bibimbap", ["2 cups cooked short-grain rice"])).whiteRice, true);
   assert.equal(dishFacts(dish("Pickles", ["1 cup rice vinegar"])).whiteRice, false);
   assert.equal(dishFacts(dish("Tteokguk", ["1 lb rice cakes"])).whiteRice, false);
+  const japgok = dishFacts(dish("Multigrain Rice", ["1 1/3 cups short-grain white rice", "2/3 cup mixed grains (brown rice, barley)"]));
+  assert.deepEqual([japgok.wholeGrain, japgok.whiteRice], [true, false]);
+});
+
+test("the multigrain rice Fill serves is a whole-grain rice side, a favorite first", () => {
+  const plain = dish("Steamed Rice", ["2 cups short-grain white rice"], { categories: ["rice", "side"] });
+  const japgok = dish("Japgokbap", ["1 cup white rice", "1/2 cup multigrain mix"], { categories: ["korean", "rice", "side"] });
+  const mine = dish("Our Barley Rice", ["1 cup rice", "1/2 cup barley"], { categories: ["rice", "side"], favorite: true });
+  const bowl = dish("Brown Rice Bowl", ["2 cups brown rice", "1 lb chicken"], { categories: ["rice"] });
+  assert.equal(balanceRice([plain, bowl]), null);
+  assert.equal(balanceRice([plain, japgok, bowl]), japgok);
+  assert.equal(balanceRice([japgok, mine]), mine);
 });
 
 test("the report counts the last two weeks, and compares with the two before", () => {

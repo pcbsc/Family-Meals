@@ -150,3 +150,24 @@ test("a week filled from the starter menu needs a short shopping list", async ()
   // 28 meals from about 50 things or fewer (picking freely needs about 70).
   assert.ok(total / 10 < 50, `about ${total / 10} things`);
 });
+
+test("with a rice dish, Korean dinners without their own rice or noodles get it; rice is never a banchan", () => {
+  const d = (id, ingredients, categories = ["korean"]) => ({ id, name: id, meals: ["dinner"], categories, cuisine: "korean", ingredients });
+  const rice = d("japgokbap", ["1 cup white rice", "1/2 cup mixed grains"], ["korean", "rice", "side"]);
+  const dishes = [
+    d("bulgogi", ["1 lb beef", "3 tbsp soy sauce", "Steamed rice, for serving"]),
+    d("bibimbap", ["4 cups cooked rice", "1 cup spinach"], ["korean", "rice"]),
+    d("japchae", ["8 oz sweet potato noodles", "1 carrot"]),
+    d("namul", ["1 lb spinach"], ["korean", "side"]),
+    rice,
+  ];
+  const empty = ["2027-01-04", "2027-01-05", "2027-01-06"].map((date) => ({ date, meal: "dinner" }));
+  const off = fillWithFavorites({ dishes, empty, random: () => 0.5, cuisineOf: (x) => x.cuisine });
+  assert.ok(off.every((s) => !s.riceId && s.sideId !== "japgokbap"));
+  const on = fillWithFavorites({ dishes, empty, rice, random: () => 0.5, cuisineOf: (x) => x.cuisine });
+  const by = Object.fromEntries(on.map((s) => [s.dishId, s]));
+  assert.equal(by.bulgogi.riceId, "japgokbap");
+  assert.equal(by.bibimbap.riceId, undefined);
+  assert.equal(by.japchae.riceId, undefined);
+  assert.ok(on.every((s) => s.sideId === "namul"));
+});

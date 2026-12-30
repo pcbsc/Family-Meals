@@ -193,10 +193,20 @@ export function dishHasVegetable(dish) {
  * A Korean dinner gets a banchan on the side, like a real Korean table.
  * nudge(dish, { meal, date, sofar }) can weigh each choice too (Balance Check);
  * sofar is [{ date, meal, dish }] planned or picked so far.
- * Returns [{date, meal, dishId, sideId?}].
+ * rice: a rice dish (multigrain, with Balance Check) to serve with Korean dinners
+ * that don't come with their own rice or noodles.
+ * Returns [{date, meal, dishId, sideId?, riceId?}].
  */
+// A main that comes with its own rice, noodles, bread or rice cakes doesn't get a bowl of rice.
+// "Rice, for serving" is the bowl of rice itself, so it doesn't count.
+const OWN_STARCH = /\brice\b(?! (vinegar|wine|syrup|flour))|noodle|ramen|ramyeon|udon|somen|spaghetti|pasta|macaroni|tortilla|bread|\bbuns?\b|tteok|dumpling|mandu|wonton/i;
+const FOR_SERVING = /\b(for|to) serv(e|ing)\b|\boptional\b/i;
+export function hasOwnStarch(dish) {
+  return (dish.ingredients || []).some((line) => OWN_STARCH.test(line) && !FOR_SERVING.test(line));
+}
+
 export function fillWithFavorites({
-  dishes, empty, wishes = [], recentIds = new Set(), planned = [], have = [], nudge = null, random = Math.random,
+  dishes, empty, wishes = [], recentIds = new Set(), planned = [], have = [], nudge = null, rice = null, random = Math.random,
   cuisineOf = (d) => d.cuisine || ((d.categories || []).includes("korean") ? "korean" : ""),
 }) {
   const used = {};
@@ -215,7 +225,8 @@ export function fillWithFavorites({
     .map((p) => ({ date: p.date, traits: dinnerTraits(byId.get(p.dishId)) }));
   for (const p of planned) used[p.dishId] = (used[p.dishId] || 0) + 1;
   const sofar = planned.filter((p) => byId.has(p.dishId)).map((p) => ({ date: p.date, meal: p.meal, dish: byId.get(p.dishId) }));
-  const banchan = dishes.filter((d) => (d.categories || []).includes("side") && cuisineOf(d) === "korean");
+  // Rice isn't a banchan: it only comes with dinner when there's a rice dish to serve.
+  const banchan = dishes.filter((d) => (d.categories || []).includes("side") && !d.categories.includes("rice") && cuisineOf(d) === "korean");
   const sidesUsed = {};
   const wishQueue = wishes.map((w) => w.dishId).filter((id) => dishes.some((d) => d.id === id));
   for (const { date, meal } of empty) {
@@ -254,6 +265,11 @@ export function fillWithFavorites({
         cart.add(needs.get(side.id));
         sofar.push({ date, meal, dish: side });
         slot.sideId = side.id;
+      }
+      if (isMain && rice && cuisineOf(chosen) === "korean" && !hasOwnStarch(chosen)) {
+        cart.add(needs.get(rice.id));
+        sofar.push({ date, meal, dish: rice });
+        slot.riceId = rice.id;
       }
     }
     result.push(slot);

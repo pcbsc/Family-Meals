@@ -67,7 +67,8 @@ export function dishFacts(dish) {
     salty: (dish.categories || []).includes("soup") || SOUP_NAME.test(name) || KIMCHI.test(all) || KIMCHI.test(name) ||
       SALTY.filter((re) => re.test(all)).length >= 2,
     wholeGrain: lines.some((l) => WHOLE_GRAIN.test(l)),
-    whiteRice: lines.some((l) => WHITE_RICE.test(l) && !NOT_WHITE_RICE.test(l) && !WHOLE_GRAIN.test(l)),
+    // Multigrain rice is made with some white rice; it counts as whole grain, not white rice.
+    whiteRice: !lines.some((l) => WHOLE_GRAIN.test(l)) && lines.some((l) => WHITE_RICE.test(l) && !NOT_WHITE_RICE.test(l)),
     fried: traits.fried,
     calcium: parsed.some((p) => CALCIUM.test(line(p)) && !NOT_CALCIUM.test(line(p)) && !spoon(p)),
     sugar: parsed.some((p) => SUGAR.test(line(p)) && !NOT_SUGAR.test(line(p)) && !pinch(p)),
@@ -151,6 +152,12 @@ export function balanceDue(settings, now = Date.now()) {
 }
 
 // ---------- Filling the week ----------
+
+/** The whole-grain rice dish Fill serves with Korean dinners while Balance Check is on, if the menu has one. */
+export function balanceRice(dishes) {
+  const rices = dishes.filter((d) => d.categories?.includes("rice") && d.categories.includes("side") && dishFacts(d).wholeGrain);
+  return rices.find((d) => d.favorite) || rices[0] || null;
+}
 
 /**
  * With Balance Check on, "Use our favorites" leans toward the report's goals:

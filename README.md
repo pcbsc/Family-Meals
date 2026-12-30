@@ -60,7 +60,8 @@ plus a weekly meal plan and a shopping list that makes itself. Simple enough for
   dietary guidelines, the KoGES study, the BMJ, the American Heart Association, NIH), plus what
   applies to Korean ancestry (diabetes risk at a lower weight) and what doesn't (no "DNA diet").
   It counts dishes, not milligrams, and isn't medical advice. While it's on, **Use our favorites**
-  leans the same way. Each phone gets its own reminder; the switch is shared through Our home.
+  leans the same way and serves **Multigrain Rice (japgokbap)** with Korean dinners that don't come
+  with rice or noodles. Each phone gets its own reminder; the switch is shared through Our home.
 - **Menu**: all our dishes as picture tiles. Swipe the flag buttons to see one kind of food
   (🇰🇷 Korean, 🇺🇸 American, 🇮🇹 Italian, 🇲🇽 Mexican, 🇨🇳 Chinese, 🇯🇵 Japanese, 🇮🇳 Indian,
   🇹🇭 Thai, 🫒 Mediterranean). Each dish has servings you can change (the ingredients

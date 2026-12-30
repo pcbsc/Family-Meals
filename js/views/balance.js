@@ -59,7 +59,7 @@ export function viewBalance() {
     line({
       emoji: "🌾", title: "Whole grains", value: meals(n.wholeGrain), before: b && meals(b.wholeGrain),
       why: "In a review of cohort studies, eating more white rice was linked to a higher risk of type 2 diabetes, most of all in Asian populations (a link, not proof). In a large Korean study, a traditional diet with multigrain rice, fruit and nuts was linked to lower odds of metabolic syndrome; the link wasn't significant in men. Multigrain rice (japgokbap) is an easy swap.",
-      counted: `Counts brown or multigrain rice, barley, oats, whole wheat and other whole grains. Recipes listing white rice: ${n.whiteRice}.`,
+      counted: `Counts brown or multigrain rice, barley, oats, whole wheat and other whole grains. Meals with white rice in the recipe: ${n.whiteRice}. Most recipes don't list the rice served with them, so while this is on, Fill our week adds Multigrain Rice to Korean dinners that don't come with rice or noodles.`,
       sources: ["rice", "koges"],
     }),
     line({

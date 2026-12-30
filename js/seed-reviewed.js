@@ -247,3 +247,29 @@ export const REVIEWED_STARTERS = [
     description: "One reader makes the original regularly using bagged slaw and poached chicken.",
   },
 ];
+
+// Added with Balance Check (batch 9): Korean multigrain rice, served with Korean dinners
+// that don't come with their own rice or noodles while Balance Check is on.
+export const GRAIN_STARTERS = [
+  {
+    seedKey: "japgokbap", name: "Multigrain Rice (Japgokbap)", nameKo: "잡곡밥",
+    emoji: "🍚", cuisine: "korean", meals: ["lunch", "dinner"], categories: ["korean", "rice", "side", "healthy"],
+    servings: 6, prepMinutes: 35, cookMinutes: 30, spicy: 0,
+    ingredients: [
+      "1 1/3 cups short-grain white rice",
+      "2/3 cup mixed grains (brown rice, barley, black rice or a multigrain mix)",
+      "2 1/2 cups water",
+    ],
+    steps: [
+      "Put the mixed grains in a bowl, cover with cold water, swish and pour the water off. Do this 3 or 4 times. Cover with fresh water and soak for at least 30 minutes: a few hours is better for a rice cooker, overnight for a pot.",
+      "Rinse the white rice in another bowl the same way and drain it. Drain the soaked grains.",
+      "Rice cooker: put the rice and grains in the pot, add the water and choose the mixed grain or brown rice setting (or the regular one). When it's done, let it sit on warm for 10 minutes.",
+      "Pot: put the rice and grains in a heavy pot with a tight lid and add the water. Bring to a boil over medium-high heat with the lid slightly open. Cover, turn the heat to low and simmer for 15 minutes, until the water is gone.",
+      "Pot: turn off the heat and leave the lid on for 10 minutes so the rice steams.",
+      "Fluff with a rice paddle and serve.",
+    ],
+    notes: "This is the original's mix for beginners: 2 parts white rice to 1 part grains. When the family is used to it, try 1 cup of each with the same water. Cooked multigrain rice dries out in the fridge after a day, so freeze extra portions for up to 1 month and microwave them from frozen for 2 to 3 minutes.",
+    sourceName: "Beyond Kimchee (family adaptation)", sourceUrl: "https://www.beyondkimchee.com/multi-grain-rice-japgok-bap/",
+    description: "The original has 4.8 stars from 9 ratings. It says skipping the soak can leave barley, brown rice or beans hard.",
+  },
+];

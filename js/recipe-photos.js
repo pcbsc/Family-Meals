@@ -222,6 +222,7 @@ const previews = new Map([
   ["egg-in-a-hole", "https://www.eatingbirdfood.com/wp-content/uploads/2025/01/egg-in-a-hole-hero-500x500.jpg", "https://www.eatingbirdfood.com/egg-in-the-hole/"],
   ["biscuits-gravy", "https://www.cookingclassy.com/wp-content/uploads/2022/12/sausage-gravy-04-500x500.jpg", "https://www.cookingclassy.com/biscuits-and-sausage-gravy/"],
   ["jatjuk", "https://www.koreanbapsang.com/wp-content/uploads/2025/03/DSC0066-e1741919369876-500x500.jpg", "https://www.koreanbapsang.com/jatjuk-pine-nut-porridge/"],
+  ["japgokbap", "https://www.beyondkimchee.com/wp-content/uploads/2025/04/multigrain-rice-japgokbap-12-500x500.jpg", "https://www.beyondkimchee.com/multi-grain-rice-japgok-bap/"],
   ["misutgaru-shake", "https://mykoreankitchen.com/wp-content/uploads/2013/02/1.-Misugaru-Latte-500x500.jpg", "https://mykoreankitchen.com/korean-multigrain-shakes-misutgaru/"],
   ["huevos-rancheros", "https://www.chilipeppermadness.com/wp-content/uploads/2025/10/Huevos-Rancheros-Recipe-SQ-500x500.jpg", "https://www.chilipeppermadness.com/chili-pepper-recipes/breakfasts/easy-huevos-rancheros/"],
   ["onigirazu", "https://www.chopstickchronicles.com/wp-content/uploads/2016/04/Onigirazu-update-14-500x500.jpg", "https://www.chopstickchronicles.com/onigirazu/"],

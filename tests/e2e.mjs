@@ -1755,6 +1755,20 @@ await check("Balance Check: off until switched on, a report every two weeks with
   await p.getByRole("button", { name: "✨ Fill our week" }).click();
   await p.getByText("Use our favorites").click();
   await p.locator(".toast", { hasText: "Filled" }).waitFor();
+  // Korean dinners that don't come with rice or noodles get the Multigrain Rice; others don't.
+  const dinners = await p.evaluate(async () => {
+    const store = await import("./js/store.js");
+    const { hasOwnStarch, dateKey } = await import("./js/planner.js");
+    const { cuisineOf } = await import("./js/seed.js");
+    const today = dateKey(new Date());
+    return [...store.state.plan.values()]
+      .filter((s) => s.meal === "dinner" && s.date >= today && s.items?.length)
+      .map((s) => {
+        const main = store.state.dishes.get(s.items[0].dishId);
+        return { main: main.name, wants: cuisineOf(main) === "korean" && !main.categories.includes("side") && !hasOwnStarch(main), has: s.items.some((i) => i.dishId === "seed-japgokbap") };
+      });
+  });
+  assert.ok(dinners.length && dinners.every((x) => x.wants === x.has), JSON.stringify(dinners));
   await ctx.close();
 });
 

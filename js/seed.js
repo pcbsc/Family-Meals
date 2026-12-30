@@ -6,7 +6,7 @@ import { FUSION_STARTERS } from "./seed-fusion.js";
 import { MORE_KOREAN_STARTERS } from "./seed-more.js";
 import { FAMILY_STARTERS } from "./seed-family.js";
 import { EVERYDAY_STARTERS } from "./seed-everyday.js";
-import { REVIEWED_STARTERS } from "./seed-reviewed.js";
+import { REVIEWED_STARTERS, GRAIN_STARTERS } from "./seed-reviewed.js";
 import { DINNER_STARTERS } from "./seed-dinners.js";
 
 export const MEALS = [
@@ -824,12 +824,13 @@ export const STARTER_DISHES = [
   ...FAMILY_STARTERS.map((dish) => ({ ...dish, batch: 6 })),
   ...[...EVERYDAY_STARTERS, ...DINNER_STARTERS].map((dish) => ({ ...dish, batch: 7 })),
   ...REVIEWED_STARTERS.map((dish) => ({ ...dish, batch: 8 })),
+  ...GRAIN_STARTERS.map((dish) => ({ ...dish, batch: 9 })),
 ].map((dish) => ({
   ...dish,
   cuisine: dish.cuisine || STARTER_CUISINES[dish.seedKey] || (dish.categories.includes("korean") ? "korean" : "american"),
   videoUrl: STARTER_VIDEOS[dish.seedKey] || "",
 }));
-export const LATEST_STARTER_BATCH = 8;
+export const LATEST_STARTER_BATCH = 9;
 
 const CUISINE_KEYS = new Set(CUISINES.map((c) => c.key));
 const SEED_CUISINE = new Map(STARTER_DISHES.map((dish) => [dish.seedKey, dish.cuisine]));
